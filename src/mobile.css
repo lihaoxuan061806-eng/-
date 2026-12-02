@@ -83,8 +83,10 @@
 
 @media (max-width: 820px), (hover: none) and (pointer: coarse) {
   :root {
-    --mobile-header: calc(5.2rem + env(safe-area-inset-top));
+    --mobile-bar: 3.5rem;
+    --mobile-header: calc(var(--mobile-bar) + env(safe-area-inset-top));
     --mobile-gutter: max(1.25rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    --mobile-nav-gutter: clamp(.75rem, 3.5vw, 1.5rem);
   }
 
   html, body { cursor: auto; }
@@ -94,35 +96,66 @@
     inset: 0 0 auto;
     z-index: 300;
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template-columns: max-content minmax(0, 1fr);
     align-items: center;
-    justify-content: stretch;
+    column-gap: clamp(.5rem, 2vw, 1.25rem);
     height: var(--mobile-header);
-    padding: env(safe-area-inset-top) var(--mobile-gutter) .25rem;
+    padding: env(safe-area-inset-top) max(var(--mobile-nav-gutter), env(safe-area-inset-right))
+      0 max(var(--mobile-nav-gutter), env(safe-area-inset-left));
+    overflow: hidden;
     background: #080808;
     border-bottom: 1px solid #292929;
   }
   .mobile-nav-logo {
-    width: min(100%, 38rem);
-    margin-inline: auto;
     color: #e8e8e8;
-    font-size: .69rem;
+    font-size: .7rem;
     font-weight: 600;
-    letter-spacing: .16em;
+    letter-spacing: .09em;
+    white-space: nowrap;
   }
-  .mobile-nav .gooey-nav-container { width: min(100%, 38rem); margin-inline: auto; }
+  .mobile-nav .gooey-nav-container {
+    width: min(100%, 25rem);
+    min-width: 0;
+    justify-self: end;
+  }
   .mobile-nav .gooey-nav-container nav { padding: 0; overflow: visible; }
   .mobile-nav .gooey-nav-container nav ul {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: .25rem; width: 100%; padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(44px, 1fr)) minmax(60px, 1.15fr);
+    gap: .125rem;
+    width: 100%;
+    padding: 0;
   }
   .mobile-nav .gooey-nav-container nav ul a {
-    display: grid; place-items: center; min-height: 44px; padding: 0 .2rem;
-    font-size: .68rem; font-weight: 600; letter-spacing: .08em; cursor: pointer;
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 0 .125rem;
+    font-size: clamp(.65rem, 2.7vw, .74rem);
+    font-weight: 600;
+    letter-spacing: .045em;
+    cursor: pointer;
   }
-  .mobile-nav .gooey-nav-container .effect.text {
-    font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  .mobile-nav .gooey-nav-container nav ul li { color: #bdbdbd; }
+  .mobile-nav .gooey-nav-container nav ul li.active { color: #fff; }
+  .mobile-nav .gooey-nav-container nav ul li::after,
+  .mobile-nav .gooey-nav-container .effect.filter::after { content: none; }
+  .mobile-nav .gooey-nav-container .effect.text { display: none; }
+  .mobile-nav .gooey-nav-container .effect.filter {
+    filter: none;
+    mix-blend-mode: normal;
+    transition: left .28s ease, width .28s ease;
   }
+  .mobile-nav .gooey-nav-container .effect.filter::before {
+    content: '';
+    position: absolute;
+    inset: auto 33% 3px;
+    height: 2px;
+    border-radius: 2px;
+    background: #eee;
+  }
+  .mobile-nav .effect .particle, .mobile-nav .effect .point { width: 4px; height: 4px; }
+  .mobile-nav .effect .particle { top: auto; left: calc(50% - 2px); bottom: 2px; }
   .loading-overlay {
     padding: max(1.4rem, env(safe-area-inset-top)) var(--mobile-gutter)
       max(1.4rem, env(safe-area-inset-bottom));
@@ -345,4 +378,14 @@
 
   .about-section > .meta, .contact-section > .meta,
   .philosophy-card p, .availability-card p { color: #aaa !important; }
+}
+
+@media (max-width: 359px) {
+  :root { --mobile-bar: 4.65rem; }
+  .mobile-nav {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding-bottom: .2rem;
+  }
+  .mobile-nav .gooey-nav-container { justify-self: stretch; }
 }

@@ -115,7 +115,7 @@ export default function App() {
         <div className="mobile-nav">
           <span className="mobile-nav-logo">李皓轩 / LHX</span>
           <GooeyNav items={navItems} activeIndex={current} onSelect={navigate} label="主导航"
-            particleCount={9} particleDistances={[33, 7]} animationTime={400} />
+            particleCount={7} particleDistances={[16, 4]} animationTime={330} timeVariance={100} />
         </div>
       ) : (
         <nav>
