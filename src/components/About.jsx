@@ -53,19 +53,18 @@ export default function About() {
     <div className="about-content">
       <NoiseFilter />
 
-      {/* Hero — full viewport, photo bg + overlapping panels */}
       <div ref={r1} className="about-intro">
 
-        {/* Full-bleed photo */}
-        <img className="about-portrait" src="/照片.png" alt="李皓轩" />
-        {/* grain overlay */}
-        <div className="about-grain" style={{
-          position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
-          backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\' opacity=\'0.07\'/%3E%3C/svg%3E")',
-          backgroundSize: '180px 180px', mixBlendMode: 'overlay', opacity: 0.5,
-        }} />
+        <div className="about-portrait-frame">
+          <img className="about-portrait" src="/照片.png" alt="李皓轩" />
+          {/* grain overlay */}
+          <div className="about-grain" style={{
+            position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
+            backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 200 200\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.85\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\' opacity=\'0.07\'/%3E%3C/svg%3E")',
+            backgroundSize: '180px 180px', mixBlendMode: 'overlay', opacity: 0.5,
+          }} />
+        </div>
 
-        {/* LEFT panel: white shape — aspect-ratio safe using px-independent clip */}
         <div ref={r2} className="about-profile">
           <p className="meta" style={{ color: 'rgba(0,0,0,0.58)', marginBottom: '1.5rem' }}>About Me</p>
           <h2 style={{
@@ -90,7 +89,6 @@ export default function About() {
           </div>
         </div>
 
-        {/* RIGHT dark info panel */}
         <div ref={r3} className="about-summary">
           <p className="meta" style={{ color: 'rgba(255,255,255,0.7)', marginBottom: '1rem', letterSpacing: '0.2em' }}>ABSTRACT</p>
           <p className="about-bio" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.75)', lineHeight: 1.9, marginBottom: '2rem' }}>
@@ -103,7 +101,7 @@ export default function About() {
           ].map(({ label, sub, thumb }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '0.8rem 0', borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
               <div style={{ width: 32, height: 32, borderRadius: '2px', flexShrink: 0, overflow: 'hidden', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <img src={thumb} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                <img src={thumb} alt={label} style={{ width: '100%', display: 'block' }} />
               </div>
               <div>
                 <p style={{ fontSize: '0.7rem', letterSpacing: '0.12em', color: '#fff', textTransform: 'uppercase' }}>{label}</p>
@@ -115,7 +113,7 @@ export default function About() {
       </div>
 
       {/* Design Philosophy */}
-      <div ref={philoRef} className="about-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '4rem', marginBottom: '6rem', padding: '4rem 8vw 0' }}>
+      <div ref={philoRef} className="about-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '4rem', marginBottom: '6rem' }}>
         <p className="meta" style={{ marginBottom: '2rem', color: 'rgba(255,255,255,0.25)' }}>Design Philosophy</p>
         <div className="about-philosophy">
           {philosophyItems.map(({ num, title, desc }, i) => (
@@ -129,7 +127,7 @@ export default function About() {
       </div>
 
       {/* Awards */}
-      <div ref={r6} className="about-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '3rem', marginBottom: '4rem', padding: '3rem 8vw 0' }}>
+      <div ref={r6} className="about-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '3rem', marginBottom: '4rem' }}>
         <p className="meta" style={{ marginBottom: '2rem', color: 'rgba(255,255,255,0.25)' }}>Awards & Recognition</p>
         <div className="about-awards">
           {[

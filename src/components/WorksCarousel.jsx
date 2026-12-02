@@ -106,7 +106,7 @@ function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready 
           transition: 'border-color 0.28s ease, transform 0.45s cubic-bezier(0.16,1,0.3,1)',
         }}>
         {w.img
-          ? <img src={w.img} alt={w.title} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top', display: 'block', filter: isActive ? 'saturate(0.98) contrast(1.03)' : 'none', transform: `scale(${isActive ? 1.025 : 1.045})`, transition: 'transform 1.04s cubic-bezier(0.22,0.61,0.36,1)' }} />
+          ? <img src={w.img} alt={w.title} className="work-card-image" style={{ filter: isActive ? 'saturate(0.98) contrast(1.03)' : 'none', transform: `scale(${isActive ? 1.025 : 1.045})`, transition: 'transform 1.04s cubic-bezier(0.22,0.61,0.36,1)' }} />
           : <div style={{ width: '100%', height: '100%', background: w.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-serif)', fontSize: '5rem', fontWeight: 900, color: 'rgba(255,255,255,0.05)' }}>
               {String(w.id).padStart(2, '0')}
             </div>
@@ -136,7 +136,7 @@ function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready 
   )
 }
 
-export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobile }) {
+export default function WorksCarousel({ sceneRef, activeIdx, onSelect, onPhaseChange, mobile }) {
   const work = works[activeIdx]
   const [selected, setSelected] = useState(null)
   const [phase, setPhase] = useState(0)
@@ -332,176 +332,177 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
   }, [phase, mobile])
 
   useEffect(() => {
-    if (mobile || phase !== 1) return
+    if (phase !== 1) return
     const onWheel = (e) => {
       if (e.deltaY > 0) advancePhase(2)
     }
     window.addEventListener('wheel', onWheel, { passive: true })
     return () => window.removeEventListener('wheel', onWheel)
-  }, [phase, mobile])
+  }, [phase])
 
   return (
-    <div className="works-scene" data-phase={phase}
-      onPointerDown={mobile ? startGesture : undefined}
-      onPointerUp={mobile ? endGesture : undefined}
-      onPointerCancel={() => { touchStart.current = null }}
-      onClickCapture={event => {
-        if (event.target.closest('.work-card-preview') && event.detail > 0 && performance.now() < ignoreClickUntil.current) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-      }}
-      style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <div style={{
-        position: 'absolute', inset: '-12%', zIndex: 1, pointerEvents: 'none', opacity: 0.5,
-        transform: 'perspective(900px) rotateX(4deg) scale(1.06)',
-        backgroundImage: 'linear-gradient(rgba(120,150,170,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(120,150,170,0.15) 1px, transparent 1px), linear-gradient(rgba(120,150,170,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,150,170,0.05) 1px, transparent 1px)',
-        backgroundSize: '88px 88px, 88px 88px, 22px 22px, 22px 22px',
-        maskImage: 'radial-gradient(ellipse 75% 72% at 50% 45%, black 18%, transparent 92%)',
-      }} />
-      <div style={{
-        position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
-        background: 'radial-gradient(ellipse 44% 58% at 49% 47%, rgba(255,255,255,0.11), transparent 70%), radial-gradient(ellipse 32% 54% at 15% 48%, rgba(10,90,124,0.16), transparent 76%), radial-gradient(ellipse 34% 52% at 86% 48%, rgba(94,20,104,0.16), transparent 76%), linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.82) 100%)',
-      }} />
-      {phase < 2 && (
-        <div className="works-beams-backdrop">
-          <WebGLScene>
-            <Beams
-            beamWidth={1.85}
-            beamHeight={18}
-            beamNumber={mobile ? 7 : 10}
-            lightColor="#f2f2f2"
-            speed={1.2}
-            noiseIntensity={1.1}
-            scale={0.18}
-            rotation={-22}
-            />
-          </WebGLScene>
-        </div>
-      )}
-      <canvas ref={lhxCanvasRef} style={{
-        position: 'absolute', inset: 0, zIndex: 10,
-        width: '100%', height: '100%',
-        display: phase === 0 ? 'block' : 'none',
-        pointerEvents: 'none',
-      }} />
-
-      {[rippleRef, ripple2Ref, ripple3Ref].map((ref, i) => (
-        <div key={i} ref={ref} style={{
-          position: 'absolute', zIndex: 11, pointerEvents: 'none',
-          left: '50%', top: '50%',
-          width: 120, height: 120,
-          marginLeft: -60, marginTop: -60,
-          borderRadius: '50%',
-          border: `${1.5 - i * 0.4}px solid rgba(255,255,255,${0.6 - i * 0.15})`,
-          opacity: 0, transform: 'scale(0)',
+    <>
+      <div ref={sceneRef} className="works-scene works-viewport" data-phase={phase}
+        onPointerDown={mobile ? startGesture : undefined}
+        onPointerUp={mobile ? endGesture : undefined}
+        onPointerCancel={() => { touchStart.current = null }}
+        onClickCapture={event => {
+          if (event.target.closest('.work-card-preview') && event.detail > 0 && performance.now() < ignoreClickUntil.current) {
+            event.preventDefault()
+            event.stopPropagation()
+          }
+        }}>
+        <div style={{
+          position: 'absolute', inset: '-12%', zIndex: 1, pointerEvents: 'none', opacity: 0.5,
+          transform: 'perspective(900px) rotateX(4deg) scale(1.06)',
+          backgroundImage: 'linear-gradient(rgba(120,150,170,0.15) 1px, transparent 1px), linear-gradient(90deg, rgba(120,150,170,0.15) 1px, transparent 1px), linear-gradient(rgba(120,150,170,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,150,170,0.05) 1px, transparent 1px)',
+          backgroundSize: '88px 88px, 88px 88px, 22px 22px, 22px 22px',
+          maskImage: 'radial-gradient(ellipse 75% 72% at 50% 45%, black 18%, transparent 92%)',
         }} />
-      ))}
-
-      <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse 85% 85% at 50% 50%, transparent 30%, rgba(0,0,0,0.88) 100%)' }} />
-
-      {phase === 1 && (
-        <div style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1,
-          opacity: 1, transition: 'opacity 1s ease',
-        }}>
-          <WebGLScene fallback={<span className="works-logo-fallback">LHX</span>}>
-          <Canvas camera={{ position: [0, 0, 5], fov: 45 }} dpr={mobile ? [1, 1.15] : [1, 1.5]}>
-            <ambientLight intensity={0.75} />
-            <directionalLight position={[0, 3, 6]} intensity={1.6} />
-            <directionalLight position={[-4, 2, 4]} intensity={0.8} color="#ffffff" />
-            <pointLight position={[0, 1.2, 3.5]} intensity={1.1} distance={8} />
-            <LHXCenter mobile={mobile} />
-          </Canvas>
-          </WebGLScene>
-        </div>
-      )}
-
-      {!mobile && phase === 1 && (
-        <div style={{
-          position: 'absolute', bottom: '4rem', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 5, pointerEvents: 'none', textAlign: 'center',
-          animation: 'fadeUpDown 1.5s ease-in-out infinite',
-        }}>
-          <p className="meta" style={{ color: 'rgba(255,255,255,0.4)' }}>SCROLL TO EXPLORE</p>
-          <div style={{ width: 1, height: 32, background: 'rgba(255,255,255,0.2)', margin: '0.5rem auto 0' }} />
-        </div>
-      )}
-
-      {mobile && phase < 2 && (
-        <div className="works-intro-actions">
-          <button type="button" onClick={() => advancePhase(phase + 1)}>
-            {phase === 0 ? '跳过片头' : '上滑或点按浏览 →'}
-          </button>
-        </div>
-      )}
-
-      {phase >= 2 && (
         <div style={{
           position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            width: 800, height: 500,
-            background: 'radial-gradient(ellipse 60% 55% at 50% 50%, rgba(255,255,255,0.07) 0%, transparent 70%)',
-            filter: 'blur(40px)',
+          background: 'radial-gradient(ellipse 44% 58% at 49% 47%, rgba(255,255,255,0.11), transparent 70%), radial-gradient(ellipse 32% 54% at 15% 48%, rgba(10,90,124,0.16), transparent 76%), radial-gradient(ellipse 34% 52% at 86% 48%, rgba(94,20,104,0.16), transparent 76%), linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.82) 100%)',
+        }} />
+        {phase < 2 && (
+          <div className="works-beams-backdrop">
+            <WebGLScene>
+              <Beams
+              beamWidth={1.85}
+              beamHeight={18}
+              beamNumber={mobile ? 7 : 10}
+              lightColor="#f2f2f2"
+              speed={1.2}
+              noiseIntensity={1.1}
+              scale={0.18}
+              rotation={-22}
+              />
+            </WebGLScene>
+          </div>
+        )}
+        <canvas ref={lhxCanvasRef} style={{
+          position: 'absolute', inset: 0, zIndex: 10,
+          width: '100%', height: '100%',
+          display: phase === 0 ? 'block' : 'none',
+          pointerEvents: 'none',
+        }} />
+
+        {[rippleRef, ripple2Ref, ripple3Ref].map((ref, i) => (
+          <div key={i} ref={ref} style={{
+            position: 'absolute', zIndex: 11, pointerEvents: 'none',
+            left: '50%', top: '50%',
+            width: 120, height: 120,
+            marginLeft: -60, marginTop: -60,
+            borderRadius: '50%',
+            border: `${1.5 - i * 0.4}px solid rgba(255,255,255,${0.6 - i * 0.15})`,
+            opacity: 0, transform: 'scale(0)',
           }} />
-        </div>
-      )}
+        ))}
 
-      <div className="works-deck" style={{
-        position: 'absolute', zIndex: 2,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        perspective: '1400px', perspectiveOrigin: '50% 55%',
-        opacity: phase >= 2 ? 1 : 0,
-        transition: 'opacity 1s ease',
-        pointerEvents: phase >= 2 ? 'auto' : 'none',
-      }}>
-        <div style={{ width: 0, height: 0, transformStyle: 'preserve-3d' }}>
-          {works.map((w, i) => (
-            <WorkPanel key={w.id} w={w} i={i} activeIdx={activeIdx} onOpen={setSelected}
-              mobile={mobile} preview={preview} ready={phase >= 2} onPreview={() => setPreview(value => !value)} />
-          ))}
-        </div>
-      </div>
+        <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse 85% 85% at 50% 50%, transparent 30%, rgba(0,0,0,0.88) 100%)' }} />
 
-      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '35%', background: 'linear-gradient(to top, rgba(255,255,255,0.03) 0%, transparent 100%)', pointerEvents: 'none', zIndex: 2 }} />
-      <div style={{
-        position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
-        background: 'radial-gradient(ellipse 74% 78% at 50% 45%, transparent 42%, rgba(0,0,0,0.34) 78%, rgba(0,0,0,0.78) 100%)',
-      }} />
+        {phase === 1 && (
+          <div style={{
+            position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1,
+            opacity: 1, transition: 'opacity 1s ease',
+          }}>
+            <WebGLScene fallback={<span className="works-logo-fallback">LHX</span>}>
+            <Canvas camera={{ position: [0, 0, 5], fov: 45 }} dpr={mobile ? [1, 1.15] : [1, 1.5]}>
+              <ambientLight intensity={0.75} />
+              <directionalLight position={[0, 3, 6]} intensity={1.6} />
+              <directionalLight position={[-4, 2, 4]} intensity={0.8} color="#ffffff" />
+              <pointLight position={[0, 1.2, 3.5]} intensity={1.1} distance={8} />
+              <LHXCenter mobile={mobile} />
+            </Canvas>
+            </WebGLScene>
+          </div>
+        )}
 
-      {phase >= 2 && (
-        <div className="works-caption" aria-live={mobile ? 'polite' : undefined} style={{ position: 'absolute', bottom: '3rem', left: '8vw', pointerEvents: 'none', zIndex: 3 }}>
-          <p className="meta" style={{ marginBottom: '0.5rem' }}>{work.cat} {work.year}</p>
-          <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.5rem,3vw,3rem)', fontWeight: 900 }}>{work.title}</h2>
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem', flexWrap: 'wrap' }}>
-            {work.tags.map(t => (
-              <span key={t} style={{ fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '0.25rem 0.6rem', border: '1px solid rgba(255,255,255,0.2)', color: 'rgba(255,255,255,0.5)' }}>{t}</span>
+        {!mobile && phase === 1 && (
+          <div style={{
+            position: 'absolute', bottom: '4rem', left: '50%', transform: 'translateX(-50%)',
+            zIndex: 5, pointerEvents: 'none', textAlign: 'center',
+            animation: 'fadeUpDown 1.5s ease-in-out infinite',
+          }}>
+            <p className="meta" style={{ color: 'rgba(255,255,255,0.4)' }}>SCROLL TO EXPLORE</p>
+            <div style={{ width: 1, height: 32, background: 'rgba(255,255,255,0.2)', margin: '0.5rem auto 0' }} />
+          </div>
+        )}
+
+        {mobile && phase < 2 && (
+          <div className="works-intro-actions">
+            <button type="button" onClick={() => advancePhase(phase + 1)}>
+              {phase === 0 ? '跳过片头' : '上滑或点按浏览 →'}
+            </button>
+          </div>
+        )}
+
+        {phase >= 2 && (
+          <div style={{
+            position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <div style={{
+              width: 800, height: 500,
+              background: 'radial-gradient(ellipse 60% 55% at 50% 50%, rgba(255,255,255,0.07) 0%, transparent 70%)',
+              filter: 'blur(40px)',
+            }} />
+          </div>
+        )}
+
+        <div className="works-deck" style={{
+          position: 'absolute', zIndex: 2,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          perspective: '1400px', perspectiveOrigin: '50% 55%',
+          opacity: phase >= 2 ? 1 : 0,
+          transition: 'opacity 1s ease',
+          pointerEvents: phase >= 2 ? 'auto' : 'none',
+        }}>
+          <div style={{ width: 0, height: 0, transformStyle: 'preserve-3d' }}>
+            {works.map((w, i) => (
+              <WorkPanel key={w.id} w={w} i={i} activeIdx={activeIdx} onOpen={setSelected}
+                mobile={mobile} preview={preview} ready={phase >= 2} onPreview={() => setPreview(value => !value)} />
             ))}
           </div>
         </div>
-      )}
 
-      {!mobile && phase >= 2 && (
-        <div style={{ position: 'absolute', bottom: '3.2rem', right: '8vw', display: 'flex', gap: '0.5rem', alignItems: 'center', zIndex: 3 }}>
-          {works.map((_, i) => (
-            <div key={i} style={{ width: i === activeIdx ? 20 : 6, height: 6, borderRadius: 3, background: i === activeIdx ? '#fff' : 'rgba(255,255,255,0.3)', transition: 'all 0.3s' }} />
-          ))}
-        </div>
-      )}
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: '35%', background: 'linear-gradient(to top, rgba(255,255,255,0.03) 0%, transparent 100%)', pointerEvents: 'none', zIndex: 2 }} />
+        <div style={{
+          position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
+          background: 'radial-gradient(ellipse 74% 78% at 50% 45%, transparent 42%, rgba(0,0,0,0.34) 78%, rgba(0,0,0,0.78) 100%)',
+        }} />
+
+        {phase >= 2 && (
+          <div className="works-caption" aria-live={mobile ? 'polite' : undefined} style={{ position: 'absolute', bottom: '3rem', left: '8vw', pointerEvents: 'none', zIndex: 3 }}>
+            <p className="meta" style={{ marginBottom: '0.5rem' }}>{work.cat} {work.year}{mobile && ` / ${activeIdx + 1} / ${N}`}</p>
+            <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.5rem,3vw,3rem)', fontWeight: 900 }}>{work.title}</h2>
+            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem', flexWrap: 'wrap' }}>
+              {work.tags.map(t => (
+                <span key={t} style={{ fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase', padding: '0.25rem 0.6rem', border: '1px solid rgba(255,255,255,0.2)', color: 'rgba(255,255,255,0.5)' }}>{t}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!mobile && phase >= 2 && (
+          <div style={{ position: 'absolute', bottom: '3.2rem', right: '8vw', display: 'flex', gap: '0.5rem', alignItems: 'center', zIndex: 3 }}>
+            {works.map((_, i) => (
+              <div key={i} style={{ width: i === activeIdx ? 20 : 6, height: 6, borderRadius: 3, background: i === activeIdx ? '#fff' : 'rgba(255,255,255,0.3)', transition: 'all 0.3s' }} />
+            ))}
+          </div>
+        )}
+
+      </div>
 
       {mobile && phase >= 2 && (
         <div className="works-touch-controls">
-          <button type="button" onClick={() => move(-1)} aria-label="上一件作品">←</button>
           <button type="button" className="works-open-detail" onClick={() => setSelected(work)}>查看详情 ↗</button>
-          <span aria-label="作品进度">{activeIdx + 1} / {N}</span>
-          <button type="button" onClick={() => move(1)} aria-label="下一件作品">→</button>
+          <button type="button" onClick={() => move(-1)}>← 上一件作品</button>
+          <button type="button" onClick={() => move(1)}>下一件作品 →</button>
         </div>
       )}
 
       {selected && <WorkDetail work={selected} mobile={mobile} onClose={() => setSelected(null)} />}
-    </div>
+    </>
   )
 }
 
