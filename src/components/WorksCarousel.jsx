@@ -7,14 +7,7 @@ import WorkDetail from './WorkDetail'
 import Beams from './Beams'
 import LocalChromeMaterial from './LocalChromeMaterial'
 
-const works = [
-  { id: 1, title: 'APP 设计', cat: 'APP DESIGN', year: '2026', bg: '#1a0505', img: '/app-design-thumb.webp', mockup: '/app-design-popup.png', detailImg: '/app-design-detail.webp', tags: ['旅行产品', '移动端体验', '视觉规范'] },
-  { id: 2, title: '品牌设计', cat: 'BRAND DESIGN', year: '2025', bg: '#0a0a14', img: '/work-2.jpg', mockup: '/brand-mockup.png', tags: ['品牌Logo', '品牌延展', '品牌规范'] },
-  { id: 3, title: '活动宣传设计', cat: 'PUBLICITY DESIGN', year: '2025', bg: '#0a0d0a', img: '/h5-publicity.png', mockup: '/h5-publicity-mockup.png', tags: ['H5设计', '海报设计', '场景建模'] },
-  { id: 4, title: 'IP 设计', cat: 'IP DESIGN', year: '2025', bg: '#0f0a0f', img: '/ip-design.png', mockup: '/ip-mockup.png', tags: ['形象设计', '营销海报', '人物周边'] },
-  { id: 5, title: '车载设计', cat: 'HMI DESIGN', year: '2026', bg: '#080b10', img: '/vehicle-design-thumb.jpg', mockup: '/vehicle-popup.png', detailImg: '/vehicle-design.jpg', tags: ['车载HMI', '界面设计', '设计概念'] },
-  { id: 6, title: 'B端设计', cat: 'B-END DESIGN', year: '2026', bg: '#081014', img: '/b-end-design-thumb.jpg', mockup: '/b-end-popup.png', detailImg: '/b-end-design.jpg', tags: ['B端产品', '企业服务', '界面设计'] },
-]
+import { works } from './workData'
 
 const N = works.length
 
@@ -121,86 +114,6 @@ function WorkPanel({ w, i, activeIdx, onOpen }) {
           filter: 'drop-shadow(0 10px 30px rgba(0,0,0,0.7))',
         }} />
       )}
-    </div>
-  )
-}
-
-const workFilters = [
-  { label: 'ALL', value: 'ALL' },
-  { label: 'APP DESIGN', value: 'APP DESIGN' },
-  { label: 'BRAND DESIGN', value: 'BRAND DESIGN' },
-  { label: 'PUBLICITY DESIGN', value: 'PUBLICITY DESIGN' },
-  { label: 'IP DESIGN', value: 'IP DESIGN' },
-  { label: 'HMI DESIGN', value: 'HMI DESIGN' },
-  { label: 'B-END DESIGN', value: 'B-END DESIGN' },
-]
-
-function WorkIndex({ activeIdx, onSelect, onOpen }) {
-  const [filter, setFilter] = useState('ALL')
-  const visibleWorks = filter === 'ALL' ? works : works.filter(w => w.cat === filter)
-
-  return (
-    <div className="work-index">
-      <div className="work-index-grid" />
-      <div className="work-index-glow" />
-      <div className="work-index-inner">
-        <header className="work-index-header">
-          <div>
-            <p className="work-index-kicker">Selected projects / 2025—2026</p>
-            <h1>Works</h1>
-          </div>
-          <p className="work-index-intro">Digital experiences, interfaces<br />and visual systems by LHX.</p>
-        </header>
-
-        <div className="work-index-filters" aria-label="作品筛选">
-          {workFilters.map(item => (
-            <button
-              key={item.value}
-              type="button"
-              className={filter === item.value ? 'is-active' : ''}
-              onClick={() => setFilter(item.value)}
-            >
-              {item.label} <sup>[{item.value === 'ALL' ? works.length : works.filter(w => w.cat === item.value).length}]</sup>
-            </button>
-          ))}
-        </div>
-
-        <div className="work-index-list">
-          {visibleWorks.map((work, index) => (
-            <article
-              key={work.id}
-              className={`work-index-item${activeIdx === work.id - 1 ? ' is-current' : ''}`}
-              onMouseEnter={() => onSelect(work.id - 1)}
-              onFocus={() => onSelect(work.id - 1)}
-              onClick={() => onOpen(work)}
-              tabIndex={0}
-              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') onOpen(work) }}
-            >
-              <div className="work-index-meta">
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <span>{work.year}</span>
-                <span>{work.cat}</span>
-              </div>
-              <div className="work-index-media">
-                {work.img
-                  ? <img src={work.img} alt={work.title} loading={index > 1 ? 'lazy' : 'eager'} />
-                  : <div className="work-index-placeholder" style={{ background: work.bg }}>{String(work.id).padStart(2, '0')}</div>}
-                <div className="work-index-shade" />
-                <div className="work-index-hover-label">View project <span>↗</span></div>
-              </div>
-              <div className="work-index-title-row">
-                <h2>{work.title}</h2>
-                <span>{work.tags.join(' · ')}</span>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <footer className="work-index-footer">
-          <span>End of selected works</span>
-          <span>Scroll to explore <b>↓</b></span>
-        </footer>
-      </div>
     </div>
   )
 }

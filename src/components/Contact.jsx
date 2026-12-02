@@ -6,13 +6,14 @@ import LightRays from './LightRays'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
-function DotMatrix({ labels }) {
+function DotMatrix({ labels, mobile }) {
   const canvasRef = useRef()
   const dotsRef = useRef([])
   const rafRef = useRef()
 
   useEffect(() => {
     const canvas = canvasRef.current
+    if (!canvas) return
     const ctx = canvas.getContext('2d')
     const DOT_R = 1.5
     const CELL = 8
@@ -138,20 +139,17 @@ function DotMatrix({ labels }) {
       canvas.removeEventListener('mousemove', onMouseMove)
       canvas.removeEventListener('mouseleave', onMouseLeaveCanvas)
     }
-  }, [])
+  }, [mobile])
 
   return (
     <div style={{ width: '100%' }}>
-      <canvas ref={canvasRef} style={{ width: '100%', height: '220px', display: 'block' }} />
-      <div style={{
-        display: 'flex', justifyContent: 'center', gap: 'clamp(2rem, 6vw, 6rem)',
-        paddingTop: '2rem', flexWrap: 'wrap',
-      }}>
+      {!mobile && <canvas ref={canvasRef} style={{ width: '100%', height: '220px', display: 'block' }} />}
+      <div className="contact-channels">
         {labels.map(({ label, value, href }) => (
           <div key={label}
             onMouseEnter={() => canvasRef.current?._animateTo(label.toUpperCase())}
             onMouseLeave={() => canvasRef.current?._animateBack()}
-            style={{ textAlign: 'center', cursor: 'default' }}
+            className="contact-channel"
           >
             <p className="meta" style={{ marginBottom: '0.6rem', color: 'rgba(255,255,255,0.5)' }}>{label}</p>
             {href
@@ -165,7 +163,7 @@ function DotMatrix({ labels }) {
   )
 }
 
-export default function Contact() {
+export default function Contact({ mobile = false }) {
   const topRef = useRef()
   const heroRef = useRef()
   const reflectRef = useRef()
@@ -175,6 +173,7 @@ export default function Contact() {
   const heroSectionRef = useRef()
 
   useGSAP(() => {
+    if (mobile) return
     gsap.set([topRef.current, heroRef.current, r4.current, r5.current, r6.current], { y: 50, opacity: 0 })
     gsap.set(reflectRef.current, { opacity: 0 })
     gsap.set(glowRef.current, { opacity: 0, scale: 0.8 })
@@ -191,7 +190,7 @@ export default function Contact() {
     gsap.to(reflectRef.current, { y:  60, ease: 'none', scrollTrigger: st })
     gsap.to(glowRef.current,    { scale: 0.6, opacity: 0, ease: 'none', scrollTrigger: st })
     gsap.to(topRef.current,     { y: -40, opacity: 0, ease: 'none', scrollTrigger: st })
-  }, [])
+  }, { dependencies: [mobile], revertOnUpdate: true })
 
   const channels = [
     { label: 'Email', value: '15652295539@qq.com', href: 'mailto:15652295539@qq.com' },
@@ -200,15 +199,15 @@ export default function Contact() {
   ]
 
   return (
-    <div style={{ width: '100vw', minHeight: '160vh', background: '#000' }}>
+    <div className="contact-content">
 
-      <div ref={heroSectionRef} style={{
-        width: '100%', height: '100vh', position: 'relative',
+      <div ref={heroSectionRef} className="contact-hero" style={{
+        width: '100%', position: 'relative',
         background: 'radial-gradient(ellipse 80% 50% at 50% 55%, #3a3a3a 0%, #1a1a1a 35%, #000 70%)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         overflow: 'hidden',
       }}>
-        <LightRays
+        {!mobile && <LightRays
           raysOrigin="top-center"
           raysColor="#ffffff"
           lightSpread={0.6}
@@ -217,8 +216,8 @@ export default function Contact() {
           raysSpeed={0.8}
           mouseInfluence={0.08}
           saturation={0.3}
-        />
-        <p ref={topRef} style={{
+        />}
+        <p ref={topRef} className="contact-kicker" style={{
           position: 'absolute', top: '2.5rem',
           fontSize: '0.6rem', letterSpacing: '0.25em',
           color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase',
@@ -232,9 +231,8 @@ export default function Contact() {
         }} />
 
         <div style={{ position: 'relative', lineHeight: 1, userSelect: 'none' }}>
-          <div ref={heroRef} style={{
+          <div ref={heroRef} className="contact-display" style={{
             fontFamily: "'Playfair Display', serif",
-            fontSize: 'clamp(3rem, 9vw, 10rem)',
             fontWeight: 900, fontStyle: 'italic',
             letterSpacing: '-0.03em',
             color: '#fff',
@@ -243,9 +241,8 @@ export default function Contact() {
           }}>
             GET IN TOUCH.
           </div>
-          <div ref={reflectRef} style={{
+          <div ref={reflectRef} className="contact-display" aria-hidden="true" style={{
             fontFamily: "'Playfair Display', serif",
-            fontSize: 'clamp(3rem, 9vw, 10rem)',
             fontWeight: 900, fontStyle: 'italic',
             letterSpacing: '-0.03em',
             color: 'rgba(255,255,255,0.3)',
@@ -258,7 +255,7 @@ export default function Contact() {
           </div>
         </div>
 
-        <a href="mailto:15652295539@qq.com" style={{
+        <a href="mailto:15652295539@qq.com" className="contact-hero-email" style={{
           position: 'absolute', bottom: '3.5rem',
           fontSize: '0.65rem', letterSpacing: '0.2em',
           color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase',
@@ -270,15 +267,15 @@ export default function Contact() {
           15652295539@qq.com ↓        </a>
       </div>
 
-      <div style={{ padding: '8vh 8vw 8vh' }}>
-        <div ref={r4} style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '4rem', marginBottom: '6rem' }}>
+      <div className="contact-info">
+        <div ref={r4} className="contact-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '4rem', marginBottom: '6rem' }}>
           <p className="meta" style={{ marginBottom: '2rem' }}>Contact Channels</p>
-          <DotMatrix labels={channels} />
+          <DotMatrix labels={channels} mobile={mobile} />
         </div>
 
-        <div ref={r5} style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '3rem', marginBottom: '4rem' }}>
+        <div ref={r5} className="contact-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '3rem', marginBottom: '4rem' }}>
           <p className="meta" style={{ marginBottom: '2rem' }}>Availability</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '2rem' }}>
+          <div className="contact-availability">
             {[
               { title: '接受项目类型', desc: 'APP UI设计 · 品牌视觉 · 活动宣传 · IP形象设计' },
               { title: '工作方式', desc: '远程协作 / 武汉本地 · 支持长期合作与短期项目' },

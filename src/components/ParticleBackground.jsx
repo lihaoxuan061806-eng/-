@@ -51,17 +51,17 @@ function buildCube(count, radius) {
   })
 }
 
-export default function ParticleBackground() {
+export default function ParticleBackground({ mobile = false }) {
   const canvasRef = useRef()
 
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
-    let w = canvas.width = window.innerWidth
-    let h = canvas.height = window.innerHeight
+    let w = canvas.width = canvas.clientWidth
+    let h = canvas.height = canvas.clientHeight
     let mouseX = w/2, mouseY = h/2, camX = 0, camY = 0
 
-    const count = 8000
+    const count = mobile ? 1400 : 8000
     const RADIUS = Math.min(w, h) * 0.32
     const RADII = [RADIUS, RADIUS, Math.min(w, h) * 0.22]  // globe, tetra, cube
 
@@ -108,7 +108,8 @@ export default function ParticleBackground() {
 
     canvas.style.pointerEvents = 'auto'
     canvas.addEventListener('click', nextState)
-    window.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY })
+    const onMouseMove = e => { mouseX = e.clientX; mouseY = e.clientY }
+    if (!mobile) window.addEventListener('mousemove', onMouseMove)
 
     let raf
     const draw = () => {
@@ -193,14 +194,20 @@ export default function ParticleBackground() {
     }
     draw()
 
-    const onResize = () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight }
+    const onResize = () => {
+      w = canvas.width = canvas.clientWidth
+      h = canvas.height = canvas.clientHeight
+      mouseX = w / 2
+      mouseY = h / 2
+    }
     window.addEventListener('resize', onResize)
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('mousemove', onMouseMove)
       canvas.removeEventListener('click', nextState)
     }
-  }, [])
+  }, [mobile])
 
   return <canvas ref={canvasRef} style={{ position:'absolute', inset:0, zIndex:0, width:'100%', height:'100%' }} />
 }

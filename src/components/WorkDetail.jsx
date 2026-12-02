@@ -2,14 +2,21 @@
 import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
 
-export default function WorkDetail({ work, onClose }) {
+export default function WorkDetail({ work, onClose, mobile = false }) {
   const overlayRef = useRef()
   const headerRef = useRef()
   const imgRef = useRef()
   const tagsRef = useRef()
+  const closeRef = useRef()
 
   useEffect(() => {
     document.body.style.overflow = 'hidden'
+    const previousFocus = document.activeElement
+    const root = document.getElementById('root')
+    if (mobile) {
+      root.inert = true
+      closeRef.current.focus({ preventScroll: true })
+    }
 
     gsap.fromTo(overlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' })
     gsap.fromTo(headerRef.current, { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, delay: 0.2, ease: 'power3.out' })
@@ -19,7 +26,14 @@ export default function WorkDetail({ work, onClose }) {
     }
     const onKey = (e) => { if (e.key === 'Escape') handleClose() }
     window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+      if (mobile) {
+        root.inert = false
+        previousFocus?.focus({ preventScroll: true })
+      }
+    }
   }, [])
 
   const handleClose = () => {
@@ -27,10 +41,11 @@ export default function WorkDetail({ work, onClose }) {
   }
 
   return createPortal(
-    <div ref={overlayRef} onWheel={e => e.stopPropagation()} style={{
+    <div ref={overlayRef} role="dialog" aria-modal="true" aria-label={work.title}
+      className={mobile ? 'work-detail--mobile' : undefined} onWheel={e => e.stopPropagation()} style={{
       position: 'fixed', inset: 0, zIndex: 1000, background: '#000', overflowY: 'auto',
     }}>
-      <div ref={headerRef} style={{
+      <div ref={headerRef} className="work-detail-header" style={{
         position: 'sticky', top: 0, zIndex: 10,
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         padding: '1.8rem 8vw', borderBottom: '1px solid rgba(255,255,255,0.07)',
@@ -40,7 +55,7 @@ export default function WorkDetail({ work, onClose }) {
           <p className="meta" style={{ marginBottom: '0.3rem' }}>{work.cat} — {work.year}</p>
           <h2 className="display" style={{ fontSize: 'clamp(1.2rem, 2.5vw, 2.2rem)' }}>{work.title}</h2>
         </div>
-        <button onClick={handleClose} style={{
+        <button ref={closeRef} className="work-detail-back" type="button" onClick={handleClose} style={{
           background: 'none', border: '1px solid rgba(255,255,255,0.2)',
           color: 'white', cursor: 'none', padding: '0.5rem 1.2rem',
           fontFamily: 'var(--font-sans)', fontSize: '0.6rem',
@@ -51,7 +66,7 @@ export default function WorkDetail({ work, onClose }) {
         >← Back</button>
       </div>
 
-      <div style={{ padding: '6vh 8vw 10vh', maxWidth: '1100px', margin: '0 auto' }}>
+      <div className="work-detail-content" style={{ padding: '6vh 8vw 10vh', maxWidth: '1100px', margin: '0 auto' }}>
         <div ref={imgRef} style={{ overflow: 'hidden', borderRadius: '8px' }}>
           {work.detailImg || work.img
             ? <img src={work.detailImg || work.img} alt={work.title} style={{ width: '100%', height: 'auto', display: 'block' }} />
