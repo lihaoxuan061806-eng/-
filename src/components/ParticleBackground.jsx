@@ -61,7 +61,7 @@ export default function ParticleBackground({ mobile = false }) {
     let h = canvas.height = canvas.clientHeight
     let mouseX = w/2, mouseY = h/2, camX = 0, camY = 0
 
-    const count = mobile ? 1400 : 8000
+    const count = mobile ? 3200 : 8000
     const RADIUS = Math.min(w, h) * 0.32
     const RADII = [RADIUS, RADIUS, Math.min(w, h) * 0.22]  // globe, tetra, cube
 
@@ -109,7 +109,21 @@ export default function ParticleBackground({ mobile = false }) {
     canvas.style.pointerEvents = 'auto'
     canvas.addEventListener('click', nextState)
     const onMouseMove = e => { mouseX = e.clientX; mouseY = e.clientY }
-    if (!mobile) window.addEventListener('mousemove', onMouseMove)
+    const onTouch = (e) => {
+      const bounds = canvas.getBoundingClientRect()
+      mouseX = e.clientX - bounds.left
+      mouseY = e.clientY - bounds.top
+    }
+    const onKey = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      nextState()
+    }
+    if (mobile) {
+      canvas.addEventListener('pointermove', onTouch)
+      canvas.addEventListener('pointerdown', onTouch)
+      canvas.addEventListener('keydown', onKey)
+    } else window.addEventListener('mousemove', onMouseMove)
 
     let raf
     const draw = () => {
@@ -206,8 +220,12 @@ export default function ParticleBackground({ mobile = false }) {
       window.removeEventListener('resize', onResize)
       window.removeEventListener('mousemove', onMouseMove)
       canvas.removeEventListener('click', nextState)
+      canvas.removeEventListener('pointermove', onTouch)
+      canvas.removeEventListener('pointerdown', onTouch)
+      canvas.removeEventListener('keydown', onKey)
     }
   }, [mobile])
 
-  return <canvas ref={canvasRef} style={{ position:'absolute', inset:0, zIndex:0, width:'100%', height:'100%' }} />
+  return <canvas ref={canvasRef} role={mobile ? 'button' : undefined} tabIndex={mobile ? 0 : undefined}
+    aria-label={mobile ? '切换粒子形态' : undefined} style={{ position:'absolute', inset:0, zIndex:0, width:'100%', height:'100%' }} />
 }

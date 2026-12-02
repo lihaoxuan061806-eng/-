@@ -1,7 +1,7 @@
 ﻿import { useState, useRef, useEffect } from 'react'
 import { gsap } from 'gsap'
-import WorkDetail from './WorkDetail'
 import WorksCarousel from './WorksCarousel'
+import MobileWorks from './MobileWorks'
 
 const works = [
   { id: 1, title: 'APP 璁捐', cat: 'APP DESIGN', year: '2026', bg: '#1a0505', img: '/work-1.jpg', mockup: '/mockup.png', tags: ['椤甸潰钀藉湴', 'UI鍥炬爣', '鐣岄潰瑙勮寖'],
@@ -113,15 +113,14 @@ function WorkCard({ work, onClick, delay }) {
   )
 }
 
-export default function Works() {
-  const [selected, setSelected] = useState(null)
+export default function Works({ mobile = false }) {
   const [activeIdx, setActiveIdx] = useState(0)
   const [carouselPhase, setCarouselPhase] = useState(0)
-  const titleRef = useRef()
   const heroRef = useRef()
   const wheelLockUntil = useRef(0)
 
   useEffect(() => {
+    if (mobile) return
     const onWheel = (e) => {
       if (carouselPhase < 2 || e.deltaY === 0 || !heroRef.current) return
       const rect = heroRef.current.getBoundingClientRect()
@@ -139,30 +138,14 @@ export default function Works() {
 
     window.addEventListener('wheel', onWheel, { passive: false })
     return () => window.removeEventListener('wheel', onWheel)
-  }, [carouselPhase])
-
-  useEffect(() => {
-    gsap.set(titleRef.current, { opacity: 0, y: 30 })
-    const check = () => {
-      const rect = titleRef.current?.getBoundingClientRect()
-      if (rect && rect.top < window.innerHeight * 0.9) {
-        gsap.to(titleRef.current, { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' })
-        window.removeEventListener('scroll', check)
-      }
-    }
-    window.addEventListener('scroll', check, { passive: true })
-    return () => window.removeEventListener('scroll', check)
-  }, [])
+  }, [carouselPhase, mobile])
 
   return (
     <>
-      <div ref={heroRef} style={{
-        width: '100vw', height: '100vh', position: 'relative',
-        background: '#000', overflow: 'hidden',
-      }}>
-        <WorksCarousel activeIdx={activeIdx} onSelect={setActiveIdx} onPhaseChange={setCarouselPhase} />
+      <div ref={heroRef} className="works-viewport">
+        <WorksCarousel activeIdx={activeIdx} onSelect={setActiveIdx} onPhaseChange={setCarouselPhase} mobile={mobile} />
       </div>
-      {selected && <WorkDetail work={selected} onClose={() => setSelected(null)} />}
+      {mobile && carouselPhase >= 2 && <MobileWorks />}
     </>
   )
 }

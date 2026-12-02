@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect } from 'react'
 import './GooeyNav.css'
 
 const GooeyNav = ({
@@ -11,6 +11,7 @@ const GooeyNav = ({
   colors = [1, 2, 3, 1, 2, 3, 1, 4],
   activeIndex,
   onSelect,
+  label,
 }) => {
   const containerRef = useRef(null)
   const navRef = useRef(null)
@@ -108,19 +109,19 @@ const GooeyNav = ({
 
   return (
     <div className="gooey-nav-container" ref={containerRef}>
-      <nav>
+      <nav aria-label={label}>
         <ul ref={navRef}>
           {items.map((item, index) => (
             <li key={index} className={activeIndex === index ? 'active' : ''}>
-              <a href="#" onClick={e => { e.preventDefault(); handleClick(e, index) }}>
+              <a href="#" aria-current={activeIndex === index ? 'page' : undefined} onClick={e => { e.preventDefault(); handleClick(e, index) }}>
                 {item.label}
               </a>
             </li>
           ))}
         </ul>
       </nav>
-      <span className="effect filter" ref={filterRef} />
-      <span className="effect text" ref={textRef} />
+      <span className="effect filter" ref={filterRef} aria-hidden="true" />
+      <span className="effect text" ref={textRef} aria-hidden="true" />
     </div>
   )
 }

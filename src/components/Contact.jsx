@@ -19,7 +19,7 @@ function DotMatrix({ labels, mobile }) {
     const CELL = 8
 
     const resize = () => {
-      const dpr = window.devicePixelRatio || 1
+      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 2)
       canvas.width = canvas.offsetWidth * dpr
       canvas.height = canvas.offsetHeight * dpr
       ctx.scale(dpr, dpr)
@@ -53,7 +53,7 @@ function DotMatrix({ labels, mobile }) {
       c.font = `900 ${Math.min(h * 0.6, 130)}px Arial, sans-serif`
       c.textAlign = 'center'
       c.textBaseline = 'middle'
-      c.fillText(text, w / 2, h / 2)
+      c.fillText(text, w / 2, h / 2, w * 0.85)
       const data = c.getImageData(0, 0, w, h).data
       const pts = []
       for (let y = 0; y < h; y += CELL) {
@@ -67,6 +67,7 @@ function DotMatrix({ labels, mobile }) {
 
     const animateTo = (text) => {
       const pts = getTextPixels(text)
+      if (!pts.length) return
       const dots = dotsRef.current
       dots.forEach((d, i) => {
         const target = pts[i % pts.length]
@@ -138,20 +139,24 @@ function DotMatrix({ labels, mobile }) {
       window.removeEventListener('resize', resize)
       canvas.removeEventListener('mousemove', onMouseMove)
       canvas.removeEventListener('mouseleave', onMouseLeaveCanvas)
+      gsap.killTweensOf(dotsRef.current)
     }
   }, [mobile])
 
   return (
     <div style={{ width: '100%' }}>
-      {!mobile && <canvas ref={canvasRef} style={{ width: '100%', height: '220px', display: 'block' }} />}
+      <canvas ref={canvasRef} className="contact-matrix" aria-hidden="true" />
       <div className="contact-channels">
         {labels.map(({ label, value, href }) => (
           <div key={label}
-            onMouseEnter={() => canvasRef.current?._animateTo(label.toUpperCase())}
-            onMouseLeave={() => canvasRef.current?._animateBack()}
+            onMouseEnter={mobile ? undefined : () => canvasRef.current?._animateTo(label.toUpperCase())}
+            onMouseLeave={mobile ? undefined : () => canvasRef.current?._animateBack()}
             className="contact-channel"
           >
-            <p className="meta" style={{ marginBottom: '0.6rem', color: 'rgba(255,255,255,0.5)' }}>{label}</p>
+            {mobile ? (
+              <button type="button" className="meta contact-matrix-trigger"
+                onClick={() => canvasRef.current?._animateTo(label.toUpperCase())}>{label}</button>
+            ) : <p className="meta" style={{ marginBottom: '0.6rem', color: 'rgba(255,255,255,0.5)' }}>{label}</p>}
             {href
               ? <a href={href} style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.85)', textDecoration: 'none' }}>{value}</a>
               : <p style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.85)' }}>{value}</p>
@@ -173,7 +178,6 @@ export default function Contact({ mobile = false }) {
   const heroSectionRef = useRef()
 
   useGSAP(() => {
-    if (mobile) return
     gsap.set([topRef.current, heroRef.current, r4.current, r5.current, r6.current], { y: 50, opacity: 0 })
     gsap.set(reflectRef.current, { opacity: 0 })
     gsap.set(glowRef.current, { opacity: 0, scale: 0.8 })
@@ -186,10 +190,10 @@ export default function Contact({ mobile = false }) {
       .to([r4.current, r5.current, r6.current], { opacity: 1, y: 0, duration: 0.7, stagger: 0.12, ease: 'power3.out' }, '-=0.3')
 
     const st = { trigger: heroSectionRef.current, scroller: '.page-container', start: 'top top', end: 'bottom top', scrub: true }
-    gsap.to(heroRef.current,    { y: -80, ease: 'none', scrollTrigger: st })
-    gsap.to(reflectRef.current, { y:  60, ease: 'none', scrollTrigger: st })
+    gsap.to(heroRef.current,    { y: mobile ? -36 : -80, ease: 'none', scrollTrigger: st })
+    gsap.to(reflectRef.current, { y: mobile ? 27 : 60, ease: 'none', scrollTrigger: st })
     gsap.to(glowRef.current,    { scale: 0.6, opacity: 0, ease: 'none', scrollTrigger: st })
-    gsap.to(topRef.current,     { y: -40, opacity: 0, ease: 'none', scrollTrigger: st })
+    gsap.to(topRef.current,     { y: mobile ? -18 : -40, opacity: 0, ease: 'none', scrollTrigger: st })
   }, { dependencies: [mobile], revertOnUpdate: true })
 
   const channels = [
@@ -207,7 +211,7 @@ export default function Contact({ mobile = false }) {
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         overflow: 'hidden',
       }}>
-        {!mobile && <LightRays
+        <LightRays
           raysOrigin="top-center"
           raysColor="#ffffff"
           lightSpread={0.6}
@@ -216,7 +220,8 @@ export default function Contact({ mobile = false }) {
           raysSpeed={0.8}
           mouseInfluence={0.08}
           saturation={0.3}
-        />}
+          maxDpr={mobile ? 1.25 : 2}
+        />
         <p ref={topRef} className="contact-kicker" style={{
           position: 'absolute', top: '2.5rem',
           fontSize: '0.6rem', letterSpacing: '0.25em',

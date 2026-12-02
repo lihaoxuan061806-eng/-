@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, lazy, Suspen
 import { gsap } from 'gsap'
 import Lenis from 'lenis'
 import Hero from './components/Hero'
-import MobileWorks from './components/MobileWorks'
 import About from './components/About'
 import Contact from './components/Contact'
 import Loader from './components/Loader'
@@ -33,14 +32,6 @@ export default function App() {
     mobileLayout.addEventListener('change', updateLayout)
     return () => mobileLayout.removeEventListener('change', updateLayout)
   }, [])
-
-  useLayoutEffect(() => {
-    if (mobile) {
-      gsap.killTweensOf(pageRef.current)
-      gsap.set(pageRef.current, { clearProps: 'opacity,transform,filter' })
-      finishLoading()
-    }
-  }, [mobile, finishLoading])
 
   useLayoutEffect(() => {
     pageRef.current.scrollTo({ top: 0, behavior: 'instant' })
@@ -82,28 +73,30 @@ export default function App() {
 
   const navigate = (idx) => {
     if (idx === current) return
-    if (mobile) {
-      setCurrent(idx)
-      return
-    }
-    gsap.to(pageRef.current, {
-      opacity: 0, scale: 0.82, z: -300, rotationX: 4, filter: 'blur(12px)',
-      duration: 0.55, ease: 'power3.in',
+    const page = pageRef.current
+    const exit = mobile
+      ? { opacity: 0, y: -10, scale: 0.98, duration: 0.22 }
+      : { opacity: 0, scale: 0.82, z: -300, rotationX: 4, filter: 'blur(12px)', duration: 0.55 }
+    const enter = mobile
+      ? { opacity: 0, y: 14, scale: 1.02 }
+      : { opacity: 0, scale: 1.18, z: 200, rotationX: -4, filter: 'blur(12px)' }
+    gsap.to(page, {
+      ...exit, ease: 'power3.in', overwrite: true,
       onComplete: () => {
         setCurrent(idx)
         lenisRef.current?.scrollTo(0, { immediate: true })
-        gsap.fromTo(pageRef.current,
-          { opacity: 0, scale: 1.18, z: 200, rotationX: -4, filter: 'blur(12px)' },
-          { opacity: 1, scale: 1, z: 0, rotationX: 0, filter: 'blur(0px)', duration: 0.75, ease: 'power3.out' }
-        )
+        gsap.fromTo(page, enter, {
+          opacity: 1, scale: 1, y: 0, z: 0, rotationX: 0, filter: 'blur(0px)',
+          duration: mobile ? 0.45 : 0.75, ease: 'power3.out', clearProps: 'transform,filter,opacity',
+        })
       }
     })
   }
 
   const renderPage = () => {
     switch (current) {
-      case 0: return <Hero loaded={mobile || loaded} mobile={mobile} />
-      case 1: return mobile ? <MobileWorks /> : <Suspense><Works /></Suspense>
+      case 0: return <Hero loaded={loaded} mobile={mobile} />
+      case 1: return <Suspense><Works mobile={mobile} /></Suspense>
       case 2: return <About />
       case 3: return <Contact mobile={mobile} />
       default: return <Hero />
@@ -112,23 +105,18 @@ export default function App() {
 
   return (
     <>
-      {!mobile && !loaded && <Loader onDone={finishLoading} />}
+      {!loaded && <Loader onDone={finishLoading} mobile={mobile} />}
       {!mobile && <>
         <div className="cursor" ref={cursorRef} />
         <div className="cursor-follower" ref={followerRef} />
       </>}
 
       {mobile ? (
-        <nav className="mobile-nav" aria-label="主导航">
+        <div className="mobile-nav">
           <span className="mobile-nav-logo">李皓轩 / LHX</span>
-          <div className="mobile-nav-links">
-            {navItems.map(({ label }, index) => (
-              <button key={label} type="button" aria-current={current === index ? 'page' : undefined} onClick={() => navigate(index)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </nav>
+          <GooeyNav items={navItems} activeIndex={current} onSelect={navigate} label="主导航"
+            particleCount={9} particleDistances={[33, 7]} animationTime={400} />
+        </div>
       ) : (
         <nav>
           <span className="logo">李皓轩 / LHX</span>

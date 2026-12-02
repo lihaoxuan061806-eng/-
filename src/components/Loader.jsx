@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
 
-export default function Loader({ onDone }) {
+export default function Loader({ onDone, mobile }) {
   const overlayRef = useRef()
   const logoRef = useRef()
   const numRef = useRef()
@@ -44,7 +44,7 @@ export default function Loader({ onDone }) {
         ease: 'power2.inOut',
       }, '<')
       .to(logoRef.current, {
-        letterSpacing: '0.42em',
+        letterSpacing: mobile ? '0.13em' : '0.42em',
         opacity: 0.82,
         duration: 0.55,
         ease: 'power2.out',
@@ -63,7 +63,7 @@ export default function Loader({ onDone }) {
       }, '-=0.06')
 
     return () => tl.kill()
-  }, [onDone])
+  }, [onDone, mobile])
 
   return (
     <div ref={overlayRef} className="loading-overlay">
@@ -74,7 +74,7 @@ export default function Loader({ onDone }) {
         <span className="loading-edition">SELECTED WORKS <i>2026</i></span>
       </header>
 
-      <main className="loading-center">
+      <div className="loading-center">
         <span className="loading-kicker">VISUAL DESIGNER</span>
         <h1 ref={logoRef} className="loading-logo" aria-label="Portfolio">
           {Array.from("Portfolio").map((char, index) => (
@@ -82,7 +82,7 @@ export default function Loader({ onDone }) {
           ))}
         </h1>
         <span className="loading-caption">A PORTFOLIO BY LI HAOXUAN</span>
-      </main>
+      </div>
 
       <div ref={railRef} className="loading-progress">
         <div className="loading-progress-labels">

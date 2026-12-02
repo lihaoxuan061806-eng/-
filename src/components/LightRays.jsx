@@ -61,7 +61,7 @@ export default function LightRays({
   raysOrigin='top-center', raysColor='#ffffff', raysSpeed=1,
   lightSpread=1, rayLength=2, pulsating=false, fadeDistance=1.0,
   saturation=1.0, followMouse=true, mouseInfluence=0.1,
-  noiseAmount=0.0, distortion=0.0, className=''
+  noiseAmount=0.0, distortion=0.0, className='', maxDpr=2
 }) {
   const containerRef = useRef(null)
   const uniformsRef = useRef(null)
@@ -83,9 +83,15 @@ export default function LightRays({
     if (!visible || !containerRef.current) return
     cleanupRef.current?.()
 
-    const renderer = new Renderer({ dpr: Math.min(devicePixelRatio,2), alpha: true })
+    let renderer
+    try {
+      renderer = new Renderer({ dpr: Math.min(devicePixelRatio, maxDpr), alpha: true })
+    } catch {
+      return
+    }
     rendererRef.current = renderer
     const gl = renderer.gl
+    if (!gl) return
     gl.canvas.style.width = gl.canvas.style.height = '100%'
     while (containerRef.current.firstChild) containerRef.current.removeChild(containerRef.current.firstChild)
     containerRef.current.appendChild(gl.canvas)
@@ -135,7 +141,7 @@ export default function LightRays({
       rendererRef.current = uniformsRef.current = meshRef.current = null
     }
     return () => { cleanupRef.current?.(); cleanupRef.current = null }
-  }, [visible, raysOrigin, raysColor, raysSpeed, lightSpread, rayLength, pulsating, fadeDistance, saturation, followMouse, mouseInfluence, noiseAmount, distortion])
+  }, [visible, raysOrigin, raysColor, raysSpeed, lightSpread, rayLength, pulsating, fadeDistance, saturation, followMouse, mouseInfluence, noiseAmount, distortion, maxDpr])
 
   useEffect(() => {
     if (!followMouse) return
@@ -144,8 +150,12 @@ export default function LightRays({
       const r = containerRef.current.getBoundingClientRect()
       mouseRef.current = { x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height }
     }
-    window.addEventListener('mousemove', onMove)
-    return () => window.removeEventListener('mousemove', onMove)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerdown', onMove)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onMove)
+    }
   }, [followMouse])
 
   return <div ref={containerRef} className={`light-rays-container ${className}`.trim()} />

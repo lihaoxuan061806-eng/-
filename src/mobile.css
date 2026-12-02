@@ -73,6 +73,13 @@
 }
 .contact-channel { text-align: center; cursor: default; }
 .contact-availability { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; }
+.contact-matrix { display: block; width: 100%; height: 220px; }
+.works-viewport { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
+.works-deck { inset: 0; }
+.works-logo-fallback {
+  position: absolute; inset: 0; display: grid; place-items: center; color: #ddd;
+  font: 900 clamp(3rem, 15vw, 10rem) var(--font-serif); letter-spacing: .12em;
+}
 
 @media (max-width: 820px), (hover: none) and (pointer: coarse) {
   :root {
@@ -83,6 +90,9 @@
   html, body { cursor: auto; }
 
   .mobile-nav {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 300;
     display: grid;
     grid-template-rows: 1fr auto;
     align-items: center;
@@ -100,28 +110,22 @@
     font-weight: 600;
     letter-spacing: .16em;
   }
-  .mobile-nav-links {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: .25rem;
-    width: min(100%, 38rem);
-    margin-inline: auto;
+  .mobile-nav .gooey-nav-container { width: min(100%, 38rem); margin-inline: auto; }
+  .mobile-nav .gooey-nav-container nav { padding: 0; overflow: visible; }
+  .mobile-nav .gooey-nav-container nav ul {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .25rem; width: 100%; padding: 0;
   }
-  .mobile-nav-links button {
-    min-height: 44px;
-    padding: 0 .15rem;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: #c7c7c7;
-    font: 600 .7rem var(--font-sans);
-    letter-spacing: .075em;
-    text-transform: uppercase;
+  .mobile-nav .gooey-nav-container nav ul a {
+    display: grid; place-items: center; min-height: 44px; padding: 0 .2rem;
+    font-size: .68rem; font-weight: 600; letter-spacing: .08em; cursor: pointer;
   }
-  .mobile-nav-links button[aria-current] {
-    color: #fff;
-    background: #202020;
-    border-color: #373737;
+  .mobile-nav .gooey-nav-container .effect.text {
+    font-size: .68rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  }
+  .loading-overlay {
+    padding: max(1.4rem, env(safe-area-inset-top)) var(--mobile-gutter)
+      max(1.4rem, env(safe-area-inset-bottom));
   }
 
   .page-container--mobile {
@@ -153,7 +157,52 @@
     font-size: .78rem;
   }
 
+  .works-viewport {
+    width: 100%;
+    height: max(18rem, calc(100svh - var(--mobile-header) - env(safe-area-inset-bottom)));
+  }
+  .works-scene {
+    --work-card-width: min(75vw, 27rem, max(11rem, 54svh));
+    touch-action: pan-y pinch-zoom;
+  }
+  .works-scene[data-phase="1"] { touch-action: pinch-zoom; }
+  .works-deck { inset: 0 0 8.25rem; }
+  .work-card-preview {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 0; background: none; cursor: pointer;
+  }
+  .work-card-preview span {
+    position: absolute; right: .45rem; bottom: .45rem; padding: .25rem .45rem;
+    color: #fff; background: rgba(0,0,0,.76); border-radius: 3px; font: 500 .63rem var(--font-sans);
+  }
+  .work-card-preview:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  .works-intro-actions, .works-touch-controls {
+    position: absolute; left: var(--mobile-gutter); right: var(--mobile-gutter);
+    bottom: .8rem; z-index: 15; display: flex; align-items: center;
+    justify-content: center; gap: .35rem;
+  }
+  .works-intro-actions { bottom: max(1rem, 7%); }
+  .works-intro-actions button, .works-touch-controls button {
+    min-width: 44px; min-height: 44px; padding: 0 .6rem;
+    color: #f5f5f5; border: 1px solid #555; border-radius: 4px;
+    background: rgba(10,10,10,.76); font: 500 .78rem var(--font-sans); cursor: pointer;
+  }
+  .works-touch-controls { max-width: 30rem; margin-inline: auto; }
+  .works-touch-controls button[aria-label] { font-size: 1.15rem; }
+  .works-touch-controls .works-open-detail { flex: 1; }
+  .works-touch-controls > span {
+    color: #c9c9c9; padding-inline: .3rem; font-size: .65rem; white-space: nowrap;
+  }
+  .works-caption {
+    left: var(--mobile-gutter) !important; right: var(--mobile-gutter);
+    bottom: 4.1rem !important; text-align: center;
+  }
+  .works-caption .meta { color: #b9b9b9; }
+  .works-caption h2 { line-height: 1.15; }
+  .works-caption > div { justify-content: center; gap: .2rem !important; margin-top: .45rem !important; }
+
   .work-index { position: relative; inset: auto; overflow: clip; min-height: 100%; }
+  .work-index-grid, .work-index-glow { position: absolute; }
   .work-index-inner { width: min(calc(100% - var(--mobile-gutter) * 2), 38rem); padding: 2.35rem 0 3rem; }
   .work-index-header { display: block; padding-bottom: 1.25rem; }
   .work-index-header h1 { font-size: clamp(3.3rem, 12vw, 6rem); }
@@ -217,17 +266,18 @@
   .work-detail--mobile .work-detail-content > div:last-child { padding-inline: var(--mobile-gutter); }
 
   .about-content, .contact-content { width: 100%; min-height: 0; }
-  .about-intro { display: flex; flex-direction: column; height: auto; }
+  .about-intro {
+    --portrait-height: min(86vw, 56svh, 32rem);
+    display: flex; flex-direction: column; height: auto;
+  }
   .about-portrait {
     position: static;
     width: 100%;
-    height: auto;
-    max-height: min(56svh, 32rem);
-    aspect-ratio: 1.16;
+    height: var(--portrait-height);
     object-position: center 28%;
     transform: none;
   }
-  .about-grain { display: none; }
+  .about-grain { height: var(--portrait-height); }
   .about-profile, .about-summary {
     position: relative;
     inset: auto;
@@ -265,6 +315,13 @@
   }
   .contact-info { padding: 1rem max(var(--mobile-gutter), calc((100% - 38rem) / 2)) 2.5rem !important; }
   .contact-section { margin-bottom: 2.5rem !important; padding-top: 1.7rem !important; }
+  .contact-matrix { height: clamp(6.5rem, 27vw, 10rem); margin-bottom: .45rem; }
+  .contact-matrix-trigger {
+    justify-self: start; min-height: 44px; min-width: 60px;
+    padding: .35rem .45rem; border: 1px solid #333; border-radius: 4px;
+    color: #bbb; background: #111; cursor: pointer;
+  }
+  .contact-matrix-trigger:active { background: #eee; color: #111; }
   .contact-channels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
   .contact-channel {
     display: grid;
@@ -282,6 +339,9 @@
     overflow-wrap: anywhere;
     font-size: .875rem !important;
   }
+
+  .philosophy-card:active::after, .availability-card:active::after { transform: translateY(0); }
+  .philosophy-card:active :is(p, h3), .availability-card:active :is(p, h3) { color: #000 !important; }
 
   .about-section > .meta, .contact-section > .meta,
   .philosophy-card p, .availability-card p { color: #aaa !important; }

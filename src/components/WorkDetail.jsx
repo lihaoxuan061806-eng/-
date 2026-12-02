@@ -19,7 +19,10 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
     }
 
     gsap.fromTo(overlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' })
-    gsap.fromTo(headerRef.current, { y: -40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, delay: 0.2, ease: 'power3.out' })
+    gsap.fromTo(headerRef.current,
+      { y: mobile ? -12 : -40, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.5, delay: mobile ? 0.05 : 0.2, ease: 'power3.out' }
+    )
     gsap.fromTo(imgRef.current, { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, delay: 0.35, ease: 'power3.out' })
     if (tagsRef.current) {
       gsap.fromTo(Array.from(tagsRef.current.children), { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, delay: 0.6, stagger: 0.07, ease: 'power2.out' })
@@ -37,7 +40,7 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
   }, [])
 
   const handleClose = () => {
-    gsap.to(overlayRef.current, { opacity: 0, duration: 0.3, ease: 'power2.in', onComplete: onClose })
+    gsap.to(overlayRef.current, { opacity: 0, duration: 0.3, ease: 'power2.in', overwrite: true, onComplete: onClose })
   }
 
   return createPortal(
