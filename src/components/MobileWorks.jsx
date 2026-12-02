@@ -24,17 +24,10 @@ function WorkIndex({ onOpen }) {
         <header className="work-index-header">
           <div>
             <p className="work-index-kicker">Selected projects / 2025—2026</p>
-            <h1>Projects</h1>
+            <h1>Works</h1>
           </div>
           <p className="work-index-intro">Digital experiences, interfaces<br />and visual systems by LHX.</p>
         </header>
-
-        <label className="work-index-filter-select">
-          作品筛选
-          <select value={filter} onChange={event => setFilter(event.target.value)}>
-            {workFilters.map(({ label, value }) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
 
         <div className="work-index-filters" role="group" aria-label="作品筛选">
           {workFilters.map(item => (
@@ -79,7 +72,7 @@ function WorkIndex({ onOpen }) {
   )
 }
 
-export default function Projects() {
+export default function MobileWorks() {
   const [selected, setSelected] = useState(null)
 
   return (

@@ -6,39 +6,20 @@ import About from './components/About'
 import Contact from './components/Contact'
 import Loader from './components/Loader'
 import GooeyNav from './components/GooeyNav'
-import PhoneMenu from './components/PhoneMenu'
-import Projects from './components/Projects'
 
 const Works = lazy(() => import('./components/Works.jsx'))
-const phoneLayout = window.matchMedia('(width < 768px)')
-const compactLayout = window.matchMedia('(width <= 1024px)')
-const touchInput = window.matchMedia('(hover: none) and (pointer: coarse)')
+const mobileLayout = window.matchMedia('(max-width: 820px), (hover: none) and (pointer: coarse)')
 const navItems = [
   { label: 'Home' },
   { label: 'Works' },
-  { label: 'Projects' },
   { label: 'About' },
   { label: 'Contact' },
 ]
 
-function useMediaQuery(query) {
-  const [matches, setMatches] = useState(query.matches)
-  useEffect(() => {
-    const update = () => setMatches(query.matches)
-    query.addEventListener('change', update)
-    update()
-    return () => query.removeEventListener('change', update)
-  }, [query])
-  return matches
-}
-
 export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [current, setCurrent] = useState(0)
-  const phone = useMediaQuery(phoneLayout)
-  const compact = useMediaQuery(compactLayout)
-  const touch = useMediaQuery(touchInput)
-  const mobile = compact || touch
+  const [mobile, setMobile] = useState(mobileLayout.matches)
   const finishLoading = useCallback(() => setLoaded(true), [])
   const cursorRef = useRef()
   const followerRef = useRef()
@@ -46,9 +27,15 @@ export default function App() {
 
   const lenisRef = useRef()
 
+  useEffect(() => {
+    const updateLayout = () => setMobile(mobileLayout.matches)
+    mobileLayout.addEventListener('change', updateLayout)
+    return () => mobileLayout.removeEventListener('change', updateLayout)
+  }, [])
+
   useLayoutEffect(() => {
     pageRef.current.scrollTo({ top: 0, behavior: 'instant' })
-  }, [current])
+  }, [current, mobile])
 
   useEffect(() => {
     if (mobile) return
@@ -110,9 +97,8 @@ export default function App() {
     switch (current) {
       case 0: return <Hero loaded={loaded} mobile={mobile} />
       case 1: return <Suspense><Works mobile={mobile} /></Suspense>
-      case 2: return <Projects />
-      case 3: return <About />
-      case 4: return <Contact mobile={mobile} />
+      case 2: return <About />
+      case 3: return <Contact mobile={mobile} />
       default: return <Hero />
     }
   }
@@ -125,18 +111,20 @@ export default function App() {
         <div className="cursor-follower" ref={followerRef} />
       </>}
 
-      <header className="site-header">
-        <div className="site-header-inner">
-          <span className="site-brand">李皓轩 / LHX</span>
-          {phone ? (
-            <PhoneMenu items={navItems} activeIndex={current} onSelect={navigate} />
-          ) : (
-            <GooeyNav items={navItems} activeIndex={current} onSelect={navigate} label="主导航" />
-          )}
+      {mobile ? (
+        <div className="mobile-nav">
+          <span className="mobile-nav-logo">李皓轩 / LHX</span>
+          <GooeyNav items={navItems} activeIndex={current} onSelect={navigate} label="主导航"
+            particleCount={7} particleDistances={[16, 4]} animationTime={330} timeVariance={100} />
         </div>
-      </header>
+      ) : (
+        <nav>
+          <span className="logo">李皓轩 / LHX</span>
+          <GooeyNav items={navItems} activeIndex={current} onSelect={navigate} />
+        </nav>
+      )}
 
-      <main ref={pageRef} className={mobile ? 'page-container page-container--touch' : 'page-container'}>
+      <main ref={pageRef} className={mobile ? 'page-container page-container--mobile' : 'page-container'}>
         {renderPage()}
       </main>
     </>
