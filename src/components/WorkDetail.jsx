@@ -8,6 +8,8 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
   const imgRef = useRef()
   const tagsRef = useRef()
   const closeRef = useRef()
+  const detailImage = work.detailImg || work.img
+  const images = work.detailImages ?? (detailImage ? [{ src: detailImage }] : [])
 
   useEffect(() => {
     document.body.style.overflow = 'hidden'
@@ -55,7 +57,7 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
         background: 'rgba(0,0,0,0.9)', backdropFilter: 'blur(12px)'
       }}>
         <div>
-          <p className="meta" style={{ marginBottom: '0.3rem' }}>{work.cat} — {work.year}</p>
+          <p className="meta" style={{ marginBottom: '0.3rem' }}>{work.cat}{work.year && (' — ' + work.year)}</p>
           <h2 className="display" style={{ fontSize: 'clamp(1.2rem, 2.5vw, 2.2rem)' }}>{work.title}</h2>
         </div>
         <button ref={closeRef} className="work-detail-back" type="button" onClick={handleClose} style={{
@@ -71,8 +73,13 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
 
       <div className="work-detail-content" style={{ padding: '6vh 8vw 10vh', maxWidth: '1100px', margin: '0 auto' }}>
         <div ref={imgRef} style={{ overflow: 'hidden', borderRadius: '8px' }}>
-          {work.detailImg || work.img
-            ? <img src={work.detailImg || work.img} alt={work.title} style={{ width: '100%', height: 'auto', display: 'block' }} />
+          {images.length
+            ? images.map(({ src, width, height }, index) => (
+                <img key={src} src={src} width={width} height={height}
+                  alt={images.length === 1 ? work.title : work.title + ' · ' + (index + 1) + ' / ' + images.length}
+                  loading={index === 0 ? 'eager' : 'lazy'} decoding="async"
+                  style={{ width: '100%', height: 'auto', display: 'block' }} />
+              ))
             : <div style={{
                 width: '100%', aspectRatio: '16/9', background: work.bg,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',

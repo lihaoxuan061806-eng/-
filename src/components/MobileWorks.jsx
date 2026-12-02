@@ -2,15 +2,7 @@ import { useState } from 'react'
 import WorkDetail from './WorkDetail'
 import { works } from './workData'
 
-const workFilters = [
-  { label: 'ALL', value: 'ALL' },
-  { label: 'APP DESIGN', value: 'APP DESIGN' },
-  { label: 'BRAND DESIGN', value: 'BRAND DESIGN' },
-  { label: 'PUBLICITY DESIGN', value: 'PUBLICITY DESIGN' },
-  { label: 'IP DESIGN', value: 'IP DESIGN' },
-  { label: 'HMI DESIGN', value: 'HMI DESIGN' },
-  { label: 'B-END DESIGN', value: 'B-END DESIGN' },
-]
+const workFilters = ['ALL', ...new Set(works.map(work => work.cat))]
 
 function WorkIndex({ onOpen }) {
   const [filter, setFilter] = useState('ALL')
@@ -30,14 +22,14 @@ function WorkIndex({ onOpen }) {
         </header>
 
         <div className="work-index-filters" role="group" aria-label="作品筛选">
-          {workFilters.map(item => (
+          {workFilters.map(category => (
             <button
-              key={item.value}
+              key={category}
               type="button"
-              aria-pressed={filter === item.value}
-              onClick={() => setFilter(item.value)}
+              aria-pressed={filter === category}
+              onClick={() => setFilter(category)}
             >
-              {item.label} <sup>[{item.value === 'ALL' ? works.length : works.filter(w => w.cat === item.value).length}]</sup>
+              {category} <sup>[{category === 'ALL' ? works.length : works.filter(work => work.cat === category).length}]</sup>
             </button>
           ))}
         </div>
@@ -47,8 +39,8 @@ function WorkIndex({ onOpen }) {
             <article key={work.id} className="work-index-item">
               <div className="work-index-meta">
                 <span>{String(index + 1).padStart(2, '0')}</span>
-                <span>{work.year}</span>
-                <span>{work.cat}</span>
+                {work.year && <span>{work.year}</span>}
+                <span style={work.year ? undefined : { gridColumn: '2 / -1' }}>{work.cat}</span>
               </div>
               <div className="work-index-media">
                 {work.img

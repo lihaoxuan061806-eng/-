@@ -47,7 +47,8 @@ function getCardStyle(i, activeIdx) {
     '1':  { x: 690,   z: -220, ry: -48, rx: 2,  scale: 0.59, opacity: 0.68, shade: 0.26 },
     '2':  { x: 1050,  z: -360, ry: -62, rx: 3,  scale: 0.45, opacity: 0.1, shade: 0.5 },
   }
-  return { ...configs[Math.max(-2, Math.min(2, d)).toString()] || configs['-2'], distance: d }
+  const style = configs[Math.max(-2, Math.min(2, d))]
+  return { ...style, opacity: Math.abs(d) > 2 ? 0 : style.opacity, distance: d }
 }
 
 function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready }) {
@@ -56,7 +57,7 @@ function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready 
   const isActive = i === activeIdx
   const showPreview = mobile && isActive && preview
   const { x, z, ry, rx, scale, opacity, shade, distance } = getCardStyle(i, activeIdx)
-  const mockupWidth = w.id === 3 ? '88%' : [5, 6].includes(w.id) ? '38%' : '55%'
+  const mockupWidth = w.mockupWidth ?? (w.id === 3 ? '88%' : [5, 6].includes(w.id) ? '38%' : '55%')
   const activePanelShadow = '0 34px 130px rgba(0,0,0,0.88), 0 0 130px rgba(255,255,255,0.18), 0 0 48px rgba(255,255,255,0.16), inset 0 1.5px 0 rgba(255,255,255,0.62), inset 0 -1px 0 rgba(255,255,255,0.16)'
   const hoverPanelShadow = '0 44px 190px rgba(0,0,0,0.96), 0 24px 100px rgba(0,0,0,0.88), 0 0 150px rgba(255,255,255,0.26), 0 0 0 1px rgba(255,255,255,0.26), inset 0 2px 0 rgba(255,255,255,0.74), inset 0 -18px 50px rgba(0,0,0,0.72)'
   const inactivePanelShadow = '0 18px 54px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.34)'
@@ -90,6 +91,7 @@ function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready 
       position: 'absolute', left: '50%', top: '50%', width: mobile ? 'var(--work-card-width)' : 'min(760px, 76vw)', aspectRatio: '760 / 460',
       transform: `translate3d(${xTransform}, -50%, ${mobile ? z * 0.27 : z}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scale})`,
       opacity, zIndex: isActive ? 12 : 8 - Math.abs(distance),
+      pointerEvents: isActive ? undefined : 'none',
       transition: 'transform 1.04s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.9s ease',
       transformStyle: 'preserve-3d', backfaceVisibility: 'hidden', willChange: 'transform, opacity',
     }}>
