@@ -103,6 +103,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
   useEffect(() => {
     const canvas = canvasRef.current
     const cue = cueRef.current
+    const cueLabel = cue.firstElementChild
     const hero = canvas.parentElement
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -128,6 +129,11 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     let height = 1
     let shapeSize = 0
     let shapeCenterY = 0
+    let halfShapeWidth = 0
+    let halfShapeHeight = 0
+    let hoverPadding = 0
+    let cueWidth = 0
+    let cueVisible = false
     let mouseX = 0
     let mouseY = 0
     let mousePresent = false
@@ -174,17 +180,27 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       ]
     }
 
-    function insideGlobe(x, y) {
-      const dy = y + height / 2 - shapeCenterY
-      return mode === 'globe' && !transition && x * x + dy * dy <= (shapeSize / 2) ** 2
+    function nearShape(x, y) {
+      if (transition || !shapes[mode]) return false
+      const dy = Math.abs(y + height / 2 - shapeCenterY)
+      if (mode === 'globe') return x * x + dy * dy <= (shapeSize / 2 + hoverPadding) ** 2
+      const outsideX = Math.max(0, Math.abs(x) - halfShapeWidth)
+      const outsideY = Math.max(0, dy - halfShapeHeight)
+      return outsideX * outsideX + outsideY * outsideY <= hoverPadding ** 2
     }
 
-    function updateCue() {
-      const visible = mousePresent && insideGlobe(mouseX, mouseY)
-      if (visible) {
-        cue.style.transform = 'translate3d(' + (width / 2 + mouseX) + 'px,' + (height / 2 + mouseY) + 'px,0)'
+    function updateCue(moved = false) {
+      const visible = mousePresent && nearShape(mouseX, mouseY)
+      if (visible && (moved || !cueVisible)) {
+        const x = width / 2 + mouseX
+        const y = height / 2 + mouseY
+        cue.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'
+        cue.toggleAttribute('data-left', x + cueWidth + 32 > width)
       }
-      cue.toggleAttribute('data-visible', visible)
+      if (visible !== cueVisible) {
+        cueVisible = visible
+        cue.toggleAttribute('data-visible', visible)
+      }
     }
 
     function pointAt(event) {
@@ -192,7 +208,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       mouseX = x
       mouseY = y
       mousePresent = event.pointerType === 'mouse'
-      updateCue()
+      updateCue(true)
     }
 
     function resetPointer() {
@@ -203,7 +219,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     }
 
     function onClick(event) {
-      if (event.target === canvas || insideGlobe(...pointerPosition(event))) cycle()
+      if (event.target === canvas || nearShape(...pointerPosition(event))) cycle()
     }
 
     function onKey(event) {
@@ -234,7 +250,11 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       let shapeX = cx, shapeY = shapeCenterY, zoom = 1
       if (shape) {
         const [left, top, right, bottom] = projectedBounds(mode, scale, cosY, sinY)
-        zoom = shapeSize / Math.max(right - left, bottom - top)
+        const projectedWidth = right - left
+        const projectedHeight = bottom - top
+        zoom = shapeSize / Math.max(projectedWidth, projectedHeight)
+        halfShapeWidth = projectedWidth * zoom / 2
+        halfShapeHeight = projectedHeight * zoom / 2
         shapeX -= (left + right) * zoom / 2
         shapeY -= (top + bottom) * zoom / 2
       }
@@ -293,7 +313,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
         }
       }
 
-      if (transition && progress === 1) {
+      if (progress === 1) {
         transition = null
         updateCue()
       }
@@ -314,6 +334,8 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       height = nextHeight
       shapeSize = Math.min(width, height) * 0.54
       shapeCenterY = height * 0.46
+      hoverPadding = Math.min(64, shapeSize * 0.14)
+      cueWidth = cueLabel.offsetWidth
       resetPointer()
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(3_200_000 / (width * height)))
       canvas.width = Math.round(width * dpr)

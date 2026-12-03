@@ -32,6 +32,11 @@
   color: #c1d2f0;
   font-size: .7rem;
 }
+.hero-particle-cue[data-left] .hero-particle-cue-label {
+  right: 24px;
+  left: auto;
+  transform: translate(5px, -50%);
+}
 .hero-particle-cue[data-visible] .hero-particle-cue-label {
   opacity: 1;
   transform: translate(0, -50%);
