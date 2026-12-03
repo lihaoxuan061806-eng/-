@@ -50,8 +50,8 @@ function extendMaterial(BaseMaterial, cfg) {
   return mat;
 }
 
-const CanvasWrapper = ({ children }) => (
-  <Canvas dpr={[1, 1.25]} frameloop="always" className="beams-container">
+const CanvasWrapper = ({ children, parked }) => (
+  <Canvas dpr={parked ? 0.75 : [1, 1.25]} frameloop={parked ? 'demand' : 'always'} className="beams-container">
     {children}
   </Canvas>
 );
@@ -149,7 +149,8 @@ const Beams = ({
   speed = 2,
   noiseIntensity = 1.75,
   scale = 0.2,
-  rotation = 0
+  rotation = 0,
+  parked = false
 }) => {
   const meshRef = useRef(null);
   const beamMaterial = useMemo(
@@ -210,7 +211,7 @@ const Beams = ({
   );
 
   return (
-    <CanvasWrapper>
+    <CanvasWrapper parked={parked}>
       <group rotation={[0, 0, degToRad(rotation)]}>
         <PlaneNoise ref={meshRef} material={beamMaterial} count={beamNumber} width={beamWidth} height={beamHeight} />
         <DirLight color={lightColor} position={[0, 3, 10]} />

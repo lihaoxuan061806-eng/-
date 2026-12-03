@@ -7,8 +7,10 @@ import Beams from './Beams'
 import LocalChromeMaterial from './LocalChromeMaterial'
 
 import { works } from './workData'
+import './WorksCarousel.css'
 
 const N = works.length
+export const CARD_TURN_MS = 760
 
 class WebGLScene extends Component {
   state = { unavailable: false }
@@ -52,72 +54,29 @@ function getCardStyle(i, activeIdx) {
 }
 
 function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready }) {
-  const mockupRef = useRef()
-  const panelRef = useRef()
   const isActive = i === activeIdx
-  const showPreview = mobile && isActive && preview
   const { x, z, ry, rx, scale, opacity, shade, distance } = getCardStyle(i, activeIdx)
   const mockupWidth = w.mockupWidth ?? (w.id === 3 ? '88%' : [5, 6].includes(w.id) ? '38%' : '55%')
-  const activePanelShadow = '0 34px 130px rgba(0,0,0,0.88), 0 0 130px rgba(255,255,255,0.18), 0 0 48px rgba(255,255,255,0.16), inset 0 1.5px 0 rgba(255,255,255,0.62), inset 0 -1px 0 rgba(255,255,255,0.16)'
-  const hoverPanelShadow = '0 44px 190px rgba(0,0,0,0.96), 0 24px 100px rgba(0,0,0,0.88), 0 0 150px rgba(255,255,255,0.26), 0 0 0 1px rgba(255,255,255,0.26), inset 0 2px 0 rgba(255,255,255,0.74), inset 0 -18px 50px rgba(0,0,0,0.72)'
-  const inactivePanelShadow = '0 18px 54px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.34)'
-  const scaledX = x * Math.min(1, Math.max(0.58, (typeof window === 'undefined' ? 1280 : window.innerWidth) / 1280))
-  const xTransform = mobile ? `${-50 + x / 690 * 74}%`
-    : scaledX < 0 ? `calc(-50% - ${Math.abs(scaledX)}px)` : `calc(-50% + ${scaledX}px)`
-  const edgeLight = distance < 0 ? 'linear-gradient(104deg, rgba(255,255,255,0.58), transparent 22%, transparent 72%, rgba(50,140,255,0.16))' : distance > 0 ? 'linear-gradient(256deg, rgba(255,255,255,0.58), transparent 22%, transparent 72%, rgba(255,70,180,0.12))' : 'linear-gradient(100deg, rgba(255,255,255,0.64), transparent 27%, transparent 70%, rgba(255,255,255,0.22))'
-
-  useEffect(() => {
-    if (!mobile && mockupRef.current) gsap.set(mockupRef.current, { opacity: 0, scale: 0.6, xPercent: -50, yPercent: -50 })
-  }, [mobile])
-
-  const handleEnter = () => {
-    if (!isActive) return
-    gsap.to(panelRef.current, { scale: 1.04, boxShadow: hoverPanelShadow, duration: 0.45, ease: 'power2.out' })
-    panelRef.current.querySelector('.panel-overlay').style.opacity = '1'
-    if (mockupRef.current) gsap.to(mockupRef.current, { opacity: 1, scale: 1, xPercent: -50, yPercent: -50, duration: 1.2, delay: 0.3, ease: 'back.out(1.2)' })
-  }
-  const handleLeave = () => {
-    gsap.to(panelRef.current, { scale: 1, boxShadow: showPreview ? hoverPanelShadow : isActive ? activePanelShadow : inactivePanelShadow,
-          transform: showPreview ? 'scale(1.04)' : undefined, duration: 0.45, ease: 'power2.out' })
-    panelRef.current.querySelector('.panel-overlay').style.opacity = '0'
-    if (mockupRef.current) {
-      gsap.killTweensOf(mockupRef.current)
-      gsap.to(mockupRef.current, { opacity: 0, scale: 0.6, xPercent: -50, yPercent: -50, duration: 0.4, ease: 'power2.in' })
-    }
-  }
+  const scaledX = x * Math.min(1, Math.max(0.58, window.innerWidth / 1280))
+  const xTransform = mobile ? `${-50 + x / 690 * 74}%` : `calc(-50% + ${scaledX}px)`
+  const showPreview = mobile && isActive && preview
 
   return (
-    <div style={{
-      position: 'absolute', left: '50%', top: '50%', width: mobile ? 'var(--work-card-width)' : 'min(760px, 76vw)', aspectRatio: '760 / 460',
-      transform: `translate3d(${xTransform}, -50%, ${mobile ? z * 0.27 : z}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scale})`,
-      opacity, zIndex: isActive ? 12 : 8 - Math.abs(distance),
-      pointerEvents: isActive ? undefined : 'none',
-      transition: 'transform 1.04s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.9s ease',
-      transformStyle: 'preserve-3d', backfaceVisibility: 'hidden', willChange: 'transform, opacity',
-    }}>
-      <div ref={panelRef} className="work-card-face" onClick={mobile ? undefined : () => isActive && onOpen(w)}
-        onMouseEnter={mobile ? undefined : handleEnter} onMouseLeave={mobile ? undefined : handleLeave}
-        style={{
-          width: '100%', height: '100%', position: 'relative',
-          cursor: isActive && !mobile ? 'none' : 'default',
-          borderRadius: '14px', overflow: 'hidden',
-          background: w.img ? '#080a0d' : w.bg,
-          border: isActive ? '1px solid rgba(255,255,255,0.64)' : '1px solid rgba(255,255,255,0.24)',
-          boxShadow: isActive ? activePanelShadow : inactivePanelShadow,
-          isolation: 'isolate', transformStyle: 'preserve-3d', backfaceVisibility: 'hidden',
-          transition: 'border-color 0.28s ease, transform 0.45s cubic-bezier(0.16,1,0.3,1)',
-        }}>
-        {w.img
-          ? <img src={w.img} alt={w.title} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top', display: 'block', filter: isActive ? 'saturate(0.98) contrast(1.03)' : 'none', transform: `scale(${isActive ? 1.025 : 1.045})`, transition: 'transform 1.04s cubic-bezier(0.22,0.61,0.36,1)' }} />
-          : <div style={{ width: '100%', height: '100%', background: w.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-serif)', fontSize: '5rem', fontWeight: 900, color: 'rgba(255,255,255,0.05)' }}>
-              {String(w.id).padStart(2, '0')}
-            </div>
-        }
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', mixBlendMode: 'screen', opacity: isActive ? 0.82 : 0.42, background: edgeLight, transition: 'opacity 0.7s ease, background 0.7s ease' }} />
-        <div style={{ position: 'absolute', inset: '-30% -15%', pointerEvents: 'none', opacity: isActive ? 0.62 : 0.2, transform: `translateX(${distance * 9}%) rotate(-12deg)`, background: 'linear-gradient(105deg, transparent 34%, rgba(255,255,255,0.26) 48%, rgba(170,220,255,0.06) 53%, transparent 66%)', mixBlendMode: 'screen', transition: 'transform 1.04s cubic-bezier(0.22,0.61,0.36,1), opacity 0.7s ease' }} />
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'rgba(0,0,0,1)', opacity: shade, transition: 'opacity 0.72s ease' }} />
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: '14px', boxShadow: 'inset 0 0 38px 7px rgba(0,0,0,0.82), inset 0 -62px 82px rgba(0,0,0,0.46), inset 0 1px 0 rgba(255,255,255,0.38)' }} />
-        <div className="panel-overlay" style={{ position: 'absolute', inset: 0, opacity: showPreview ? 1 : 0, background: 'linear-gradient(to bottom, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.36) 52%, rgba(0,0,0,0.76) 100%), radial-gradient(ellipse at center, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.48) 72%, rgba(0,0,0,0.72) 100%)', transition: 'opacity 0.5s ease', pointerEvents: 'none' }} />
+    <div className={mobile ? 'work-card' : 'work-card work-card--desktop'}
+      data-active={isActive} data-visible={opacity > 0} data-preview={showPreview} style={{
+        width: mobile ? 'var(--work-card-width)' : 'min(760px, 76vw)',
+        transform: `translate3d(${xTransform}, -50%, ${mobile ? z * 0.27 : z}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scale})`,
+        opacity, zIndex: isActive ? 12 : 8 - Math.abs(distance),
+        '--work-shade': shade, '--work-preview-width': mockupWidth,
+      }}>
+      <div className="work-card-aura" aria-hidden="true" />
+      <div className="work-card-face" onClick={mobile ? undefined : () => isActive && onOpen(w)}
+        style={{ backgroundColor: w.bg }}>
+        {w.img ? <img src={w.img} alt={w.title} decoding="async" />
+          : <div className="work-card-placeholder">{String(w.id).padStart(2, '0')}</div>}
+        <div className="work-card-light" aria-hidden="true" />
+        <div className="work-card-shade" aria-hidden="true" />
+        <div className="work-card-preview-shade" aria-hidden="true" />
         {mobile && isActive && ready && w.mockup && (
           <button className="work-card-preview" type="button" onClick={onPreview}
             aria-pressed={showPreview} aria-label={w.title + ' · 效果图预览'}>
@@ -125,14 +84,8 @@ function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready 
           </button>
         )}
       </div>
-      {w.mockup && (
-        <img ref={mockupRef} src={w.mockup} alt="" aria-hidden="true" style={{
-          position: 'absolute', left: '50%', top: '50%',
-          transform: mobile ? `translate(-50%, -50%) scale(${showPreview ? 1 : 0.6})` : 'scale(0.6)',
-          width: mockupWidth, height: 'auto', pointerEvents: 'none', opacity: showPreview ? 1 : 0,
-          transition: mobile ? 'transform .75s cubic-bezier(.2,1.25,.4,1), opacity .4s ease' : undefined,
-          filter: 'drop-shadow(0 10px 30px rgba(0,0,0,0.7))',
-        }} />
+      {w.mockup && Math.abs(distance) <= 1 && (
+        <img className="work-card-mockup" src={w.mockup} alt="" aria-hidden="true" decoding="async" />
       )}
     </div>
   )
@@ -353,7 +306,7 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
           event.stopPropagation()
         }
       }}
-      style={{ width: '100%', height: '100%', position: 'relative' }}>
+      style={{ width: '100%', height: '100%', position: 'relative', '--card-turn-duration': CARD_TURN_MS + 'ms' }}>
       <div style={{
         position: 'absolute', inset: '-12%', zIndex: 1, pointerEvents: 'none', opacity: 0.5,
         transform: 'perspective(900px) rotateX(4deg) scale(1.06)',
@@ -365,10 +318,9 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
         position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
         background: 'radial-gradient(ellipse 44% 58% at 49% 47%, rgba(255,255,255,0.11), transparent 70%), radial-gradient(ellipse 32% 54% at 15% 48%, rgba(10,90,124,0.16), transparent 76%), radial-gradient(ellipse 34% 52% at 86% 48%, rgba(94,20,104,0.16), transparent 76%), linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.82) 100%)',
       }} />
-      {phase < 2 && (
-        <div className="works-beams-backdrop">
-          <WebGLScene>
-            <Beams
+      <div className="works-beams-backdrop" data-mode={phase >= 2 ? 'carousel' : 'intro'} aria-hidden="true">
+        <WebGLScene fallback={<div className="works-beams-fallback" />}>
+          <Beams
             beamWidth={1.85}
             beamHeight={18}
             beamNumber={mobile ? 7 : 10}
@@ -377,10 +329,10 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
             noiseIntensity={1.1}
             scale={0.18}
             rotation={-22}
-            />
-          </WebGLScene>
-        </div>
-      )}
+            parked={phase >= 2}
+          />
+        </WebGLScene>
+      </div>
       <canvas ref={lhxCanvasRef} style={{
         position: 'absolute', inset: 0, zIndex: 10,
         width: '100%', height: '100%',
@@ -438,19 +390,6 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
         </div>
       )}
 
-      {phase >= 2 && (
-        <div style={{
-          position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            width: 800, height: 500,
-            background: 'radial-gradient(ellipse 60% 55% at 50% 50%, rgba(255,255,255,0.07) 0%, transparent 70%)',
-            filter: 'blur(40px)',
-          }} />
-        </div>
-      )}
-
       <div className="works-deck" style={{
         position: 'absolute', zIndex: 2,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -486,9 +425,9 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
       )}
 
       {!mobile && phase >= 2 && (
-        <div style={{ position: 'absolute', bottom: '3.2rem', right: '8vw', display: 'flex', gap: '0.5rem', alignItems: 'center', zIndex: 3 }}>
+        <div style={{ position: 'absolute', bottom: '3.2rem', right: '8vw', display: 'flex', gap: '0.65rem', alignItems: 'center', zIndex: 3 }}>
           {works.map((_, i) => (
-            <div key={i} style={{ width: i === activeIdx ? 20 : 6, height: 6, borderRadius: 3, background: i === activeIdx ? '#fff' : 'rgba(255,255,255,0.3)', transition: 'all 0.3s' }} />
+            <div key={i} style={{ width: 6, height: 6, borderRadius: 3, background: '#fff', opacity: i === activeIdx ? 1 : 0.3, transform: i === activeIdx ? 'scaleX(2.5)' : 'scaleX(1)', transition: 'transform .3s, opacity .3s' }} />
           ))}
         </div>
       )}

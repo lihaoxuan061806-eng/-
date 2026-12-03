@@ -28,3 +28,19 @@
     radial-gradient(ellipse 90% 86% at 50% 50%, transparent 35%, rgba(0,0,0,0.72) 82%, rgba(0,0,0,0.94) 100%),
     linear-gradient(90deg, rgba(0,0,0,0.72) 0%, transparent 28%, transparent 72%, rgba(0,0,0,0.72) 100%);
 }
+
+.works-beams-backdrop[data-mode="carousel"] .beams-container {
+  opacity: .78;
+  animation: works-beams-drift 18s ease-in-out infinite alternate;
+}
+
+.works-beams-fallback {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(112deg, transparent 0 18%, #dae3ee24 18% 24%, #dae3ee05 31%, transparent 31% 37%);
+}
+
+@keyframes works-beams-drift {
+  from { transform: scale(1.05) translateX(-1%); }
+  to { transform: scale(1.09) translateX(1%); }
+}

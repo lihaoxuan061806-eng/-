@@ -1,6 +1,6 @@
 ﻿import { useState, useRef, useEffect } from 'react'
 import { gsap } from 'gsap'
-import WorksCarousel from './WorksCarousel'
+import WorksCarousel, { CARD_TURN_MS } from './WorksCarousel'
 import { works as carouselWorks } from './workData'
 import MobileWorks from './MobileWorks'
 
@@ -132,7 +132,7 @@ export default function Works({ mobile = false }) {
 
       // Keep the wheel lock aligned with the card transition so a second
       // event cannot interrupt the 3D rotation halfway through.
-      wheelLockUntil.current = performance.now() + 1080
+      wheelLockUntil.current = performance.now() + CARD_TURN_MS + 40
       const direction = e.deltaY > 0 ? 1 : -1
       setActiveIdx(i => (i + direction + WORK_COUNT) % WORK_COUNT)
     }

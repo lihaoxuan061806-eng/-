@@ -39,20 +39,30 @@ export default function App() {
 
   useEffect(() => {
     if (mobile) return
-    const onMove = (e) => {
-      gsap.to(cursorRef.current, { x: e.clientX, y: e.clientY, duration: 0.1 })
-      gsap.to(followerRef.current, { x: e.clientX, y: e.clientY, duration: 0.25 })
-      const el = e.target.closest('a, button, [data-hover]')
-      if (el) {
-        gsap.to(cursorRef.current, { scale: 3, mixBlendMode: 'difference', duration: 0.3 })
-        gsap.to(followerRef.current, { scale: 1.8, opacity: 0.6, duration: 0.3 })
-      } else {
-        gsap.to(cursorRef.current, { scale: 1, duration: 0.3 })
-        gsap.to(followerRef.current, { scale: 1, opacity: 1, duration: 0.3 })
-      }
+    const cursor = cursorRef.current
+    const follower = followerRef.current
+    const cursorX = gsap.quickTo(cursor, 'x', { duration: 0.1 })
+    const cursorY = gsap.quickTo(cursor, 'y', { duration: 0.1 })
+    const followerX = gsap.quickTo(follower, 'x', { duration: 0.25 })
+    const followerY = gsap.quickTo(follower, 'y', { duration: 0.25 })
+    let hovering = false
+
+    const onMove = (event) => {
+      cursorX(event.clientX)
+      cursorY(event.clientY)
+      followerX(event.clientX)
+      followerY(event.clientY)
+      const overControl = Boolean(event.target.closest('a, button, [data-hover]'))
+      if (overControl === hovering) return
+      hovering = overControl
+      gsap.to(cursor, { scale: hovering ? 3 : 1, duration: 0.3, overwrite: 'auto' })
+      gsap.to(follower, { scale: hovering ? 1.8 : 1, opacity: hovering ? 0.6 : 1, duration: 0.3, overwrite: 'auto' })
     }
     window.addEventListener('mousemove', onMove)
-    return () => window.removeEventListener('mousemove', onMove)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      gsap.killTweensOf([cursor, follower])
+    }
   }, [mobile])
 
   useEffect(() => {

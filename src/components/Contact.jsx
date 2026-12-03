@@ -6,142 +6,203 @@ import LightRays from './LightRays'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
+const channels = [
+  { label: 'Email', value: '15652295539@qq.com', href: 'mailto:15652295539@qq.com' },
+  { label: 'WeChat', value: 'Lhx70147014', href: null },
+  { label: 'Phone', value: '+86 150 7230 0778', href: 'tel:+8615072300778' },
+]
+
 function DotMatrix({ labels, mobile }) {
   const canvasRef = useRef()
-  const dotsRef = useRef([])
-  const rafRef = useRef()
+  const activeLabel = useRef(null)
+  const setLabel = useRef()
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
     const ctx = canvas.getContext('2d')
-    const DOT_R = 1.5
-    const CELL = 8
+    const mask = document.createElement('canvas')
+    const maskContext = mask.getContext('2d', { willReadFrequently: true })
+    if (!ctx || !maskContext) return
+
+    const cell = 8
+    const dotRadius = 1.5
+    const repelRadius = 55
+    const paths = [new Path2D(), new Path2D(), new Path2D()]
+    let width = 0
+    let height = 0
+    let dpr
+    let dots = []
+    let targets = new Map()
+    let shape = null
+    let motion = null
+    let opacity = 0.45
+    let pointer = null
+    let frame = 0
+    let visible = false
+
+    const schedule = () => {
+      if (visible && !frame) frame = requestAnimationFrame(draw)
+    }
+
+    function draw(now) {
+      frame = 0
+      let points = shape ?? dots
+      if (motion) {
+        const progress = Math.min(1, Math.max(0, (now - motion.start) / motion.duration))
+        const eased = shape ? 1 - (1 - progress) ** 3
+          : progress < 0.5 ? 2 * progress ** 2 : 1 - 2 * (1 - progress) ** 2
+        opacity = motion.fromOpacity + ((shape ? 0.95 : 0.45) - motion.fromOpacity) * eased
+        for (let i = 0; i < dots.length; i++) {
+          const dot = dots[i]
+          dot.x = dot.fromX + (dot.toX - dot.fromX) * eased
+          dot.y = dot.fromY + (dot.toY - dot.fromY) * eased
+        }
+        if (progress < 1) points = dots
+        else motion = null
+      }
+
+      ctx.clearRect(0, 0, width, height)
+      ctx.fillStyle = '#fff'
+      // Batch the normal, repelled and brightest dots into three canvas fills.
+      for (let i = 0; i < paths.length; i++) paths[i] = new Path2D()
+      for (let i = 0; i < points.length; i++) {
+        let { x, y } = points[i]
+        let path = paths[0]
+        if (pointer) {
+          const dx = x - pointer.x
+          const dy = y - pointer.y
+          const squared = dx * dx + dy * dy
+          if (squared < repelRadius * repelRadius) {
+            const distance = Math.sqrt(squared)
+            const strength = 1 - distance / repelRadius
+            if (distance > 0) {
+              const force = strength * strength * 45 / distance
+              x += (dx - dy * 0.35) * force
+              y += (dy + dx * 0.35) * force
+            }
+            path = paths[strength > 0.5 ? 2 : 1]
+          }
+        }
+        path.moveTo(x + dotRadius, y)
+        path.arc(x, y, dotRadius, 0, Math.PI * 2)
+      }
+
+      ctx.globalAlpha = opacity
+      ctx.fill(paths[0])
+      if (pointer) {
+        ctx.globalAlpha = Math.min(1, opacity + 0.25)
+        ctx.fill(paths[1])
+        ctx.globalAlpha = Math.min(1, opacity + 0.5)
+        ctx.fill(paths[2])
+      }
+      if (motion) schedule()
+    }
+
+    const targetFor = (dot, i) => shape ? shape[i % shape.length] : { x: dot.ox, y: dot.oy }
+
+    const applyLabel = (text) => {
+      if (text === activeLabel.current) return
+      activeLabel.current = text
+      shape = targets.get(text) ?? null
+      dots.forEach((dot, i) => {
+        const target = targetFor(dot, i)
+        dot.fromX = dot.x
+        dot.fromY = dot.y
+        dot.toX = target.x
+        dot.toY = target.y
+      })
+      motion = { start: performance.now(), duration: shape ? 800 : 600, fromOpacity: opacity }
+      schedule()
+    }
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 2)
-      canvas.width = canvas.offsetWidth * dpr
-      canvas.height = canvas.offsetHeight * dpr
-      ctx.scale(dpr, dpr)
-      initDots()
-    }
+      const nextWidth = canvas.clientWidth
+      const nextHeight = canvas.clientHeight
+      const nextDpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 2)
+      if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height && nextDpr === dpr)) return
+      width = nextWidth
+      height = nextHeight
+      dpr = nextDpr
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    const W = () => canvas.offsetWidth
-    const H = () => canvas.offsetHeight
+      const cols = Math.floor(width / cell)
+      const rows = Math.floor(height / cell)
+      dots = Array.from({ length: cols * rows }, (_, index) => ({
+        ox: (index % cols + 0.5) * cell,
+        oy: (Math.floor(index / cols) + 0.5) * cell,
+      }))
 
-    const initDots = () => {
-      const cols = Math.floor(W() / CELL)
-      const rows = Math.floor(H() / CELL)
-      const dots = []
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const x = c * CELL + CELL / 2
-          const y = r * CELL + CELL / 2
-          dots.push({ x, y, ox: x, oy: y, tx: x, ty: y })
-        }
+      // Cache glyph targets on the dot grid, away from hover and tap handlers.
+      targets = new Map()
+      if (cols && rows) {
+        mask.width = cols
+        mask.height = rows
+        maskContext.font = '900 ' + Math.min(height * 0.6, 130) / cell + 'px Arial, sans-serif'
+        maskContext.textAlign = 'center'
+        maskContext.textBaseline = 'middle'
+        maskContext.fillStyle = '#fff'
+        labels.forEach(({ label }) => {
+          const text = label.toUpperCase()
+          maskContext.clearRect(0, 0, cols, rows)
+          maskContext.fillText(text, cols / 2, rows / 2, cols * 0.85)
+          const data = maskContext.getImageData(0, 0, cols, rows).data
+          const points = []
+          for (let i = 0; i < dots.length; i++) {
+            if (data[i * 4 + 3] > 112) points.push({ x: dots[i].ox, y: dots[i].oy })
+          }
+          if (points.length) targets.set(text, points)
+        })
       }
-      dotsRef.current = dots
-    }
 
-    const getTextPixels = (text) => {
-      const w = W(), h = H()
-      const off = document.createElement('canvas')
-      off.width = w
-      off.height = h
-      const c = off.getContext('2d')
-      c.fillStyle = '#fff'
-      c.font = `900 ${Math.min(h * 0.6, 130)}px Arial, sans-serif`
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.fillText(text, w / 2, h / 2, w * 0.85)
-      const data = c.getImageData(0, 0, w, h).data
-      const pts = []
-      for (let y = 0; y < h; y += CELL) {
-        for (let x = 0; x < w; x += CELL) {
-          const i = (y * w + x) * 4
-          if (data[i + 3] > 128) pts.push({ x: x + CELL / 2, y: y + CELL / 2 })
-        }
-      }
-      return pts
-    }
-
-    const animateTo = (text) => {
-      const pts = getTextPixels(text)
-      if (!pts.length) return
-      const dots = dotsRef.current
-      dots.forEach((d, i) => {
-        const target = pts[i % pts.length]
-        gsap.to(d, { tx: target.x, ty: target.y, duration: 0.8, ease: 'power3.out', overwrite: true })
+      shape = targets.get(activeLabel.current) ?? null
+      dots.forEach((dot, i) => {
+        const target = targetFor(dot, i)
+        dot.x = target.x
+        dot.y = target.y
       })
+      opacity = shape ? 0.95 : 0.45
+      motion = null
+      schedule()
     }
 
-    const animateBack = () => {
-      dotsRef.current.forEach(d => {
-        gsap.to(d, { tx: d.ox, ty: d.oy, duration: 0.6, ease: 'power2.inOut', overwrite: true })
-      })
-    }
-
-    const mouse = { x: -9999, y: -9999 }
-    const REPEL_R = 55
-    const REPEL_STRENGTH = 45
-
-    const onMouseMove = (e) => {
+    const onMove = (event) => {
       const rect = canvas.getBoundingClientRect()
-      mouse.x = e.clientX - rect.left
-      mouse.y = e.clientY - rect.top
+      pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      schedule()
     }
-    const onMouseLeaveCanvas = () => { mouse.x = -9999; mouse.y = -9999 }
-    canvas.addEventListener('mousemove', onMouseMove)
-    canvas.addEventListener('mouseleave', onMouseLeaveCanvas)
-
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      dotsRef.current.forEach(d => {
-        d.x += (d.tx - d.x) * 0.1
-        d.y += (d.ty - d.y) * 0.1
-
-        const dx = d.x - mouse.x
-        const dy = d.y - mouse.y
-        const dist = Math.sqrt(dx * dx + dy * dy)
-
-        let rx = 0, ry = 0
-        if (dist < REPEL_R && dist > 0) {
-          const t = 1 - dist / REPEL_R
-          const force = t * t * REPEL_STRENGTH
-          // radial push
-          rx = (dx / dist) * force
-          ry = (dy / dist) * force
-          // tangential twist (perpendicular, scaled by distance from center)
-          const twist = force * 0.35
-          rx += (-dy / dist) * twist
-          ry += (dx / dist) * twist
-        }
-
-        const alpha = 0.45 + (dist < REPEL_R ? (1 - dist / REPEL_R) * 0.55 : 0)
-        ctx.fillStyle = `rgba(255,255,255,${alpha})`
-        ctx.beginPath()
-        ctx.arc(d.x + rx, d.y + ry, DOT_R, 0, Math.PI * 2)
-        ctx.fill()
-      })
-      rafRef.current = requestAnimationFrame(draw)
+    const onLeave = () => {
+      pointer = null
+      schedule()
     }
 
+    const sizeObserver = new ResizeObserver(resize)
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      if (visible) schedule()
+      else {
+        cancelAnimationFrame(frame)
+        frame = 0
+        pointer = null
+      }
+    })
     resize()
-    window.addEventListener('resize', resize)
-    draw()
-
-    // expose methods via canvas dataset trick
-    canvas._animateTo = animateTo
-    canvas._animateBack = animateBack
+    sizeObserver.observe(canvas)
+    visibilityObserver.observe(canvas)
+    canvas.addEventListener('mousemove', onMove)
+    canvas.addEventListener('mouseleave', onLeave)
+    setLabel.current = applyLabel
 
     return () => {
-      cancelAnimationFrame(rafRef.current)
-      window.removeEventListener('resize', resize)
-      canvas.removeEventListener('mousemove', onMouseMove)
-      canvas.removeEventListener('mouseleave', onMouseLeaveCanvas)
-      gsap.killTweensOf(dotsRef.current)
+      cancelAnimationFrame(frame)
+      sizeObserver.disconnect()
+      visibilityObserver.disconnect()
+      canvas.removeEventListener('mousemove', onMove)
+      canvas.removeEventListener('mouseleave', onLeave)
+      setLabel.current = null
     }
-  }, [mobile])
+  }, [labels, mobile])
 
   return (
     <div style={{ width: '100%' }}>
@@ -149,13 +210,13 @@ function DotMatrix({ labels, mobile }) {
       <div className="contact-channels">
         {labels.map(({ label, value, href }) => (
           <div key={label}
-            onMouseEnter={mobile ? undefined : () => canvasRef.current?._animateTo(label.toUpperCase())}
-            onMouseLeave={mobile ? undefined : () => canvasRef.current?._animateBack()}
+            onMouseEnter={mobile ? undefined : () => setLabel.current?.(label.toUpperCase())}
+            onMouseLeave={mobile ? undefined : () => setLabel.current?.(null)}
             className="contact-channel"
           >
             {mobile ? (
               <button type="button" className="meta contact-matrix-trigger"
-                onClick={() => canvasRef.current?._animateTo(label.toUpperCase())}>{label}</button>
+                onClick={() => setLabel.current?.(label.toUpperCase())}>{label}</button>
             ) : <p className="meta" style={{ marginBottom: '0.6rem', color: 'rgba(255,255,255,0.5)' }}>{label}</p>}
             {href
               ? <a href={href} style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.85)', textDecoration: 'none' }}>{value}</a>
@@ -195,12 +256,6 @@ export default function Contact({ mobile = false }) {
     gsap.to(glowRef.current,    { scale: 0.6, opacity: 0, ease: 'none', scrollTrigger: st })
     gsap.to(topRef.current,     { y: mobile ? -18 : -40, opacity: 0, ease: 'none', scrollTrigger: st })
   }, { dependencies: [mobile], revertOnUpdate: true })
-
-  const channels = [
-    { label: 'Email', value: '15652295539@qq.com', href: 'mailto:15652295539@qq.com' },
-    { label: 'WeChat', value: 'Lhx70147014', href: null },
-    { label: 'Phone', value: '+86 150 7230 0778', href: 'tel:+8615072300778' },
-  ]
 
   return (
     <div className="contact-content">
