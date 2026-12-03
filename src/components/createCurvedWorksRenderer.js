@@ -8,43 +8,115 @@ const SEGMENTS = 28
 const SAGITTA_RATIO = 0.064
 const MAX_RENDER_PIXELS = 4_200_000
 
-function createFace(width) {
+
+function createPanel(width) {
   const halfWidth = width / 2
   const halfHeight = halfWidth / COVER_ASPECT
   const sagitta = width * SAGITTA_RATIO
-  // The chord is the normal card width; its midpoint sits closer to the camera.
   const radius = (halfWidth ** 2 + sagitta ** 2) / (2 * sagitta)
   const halfAngle = Math.asin(halfWidth / radius)
+  const corner = Math.min(13, halfHeight * 0.09)
+  const bevel = Math.min(corner * 0.45, MathUtils.clamp(width * 0.0039, 1, 4))
+  const thickness = MathUtils.clamp(width * 0.019, 5, 20)
+  const cornerSegments = 6
   const positions = []
-  const uvs = []
+  const normals = []
+  const uv = []
+  const finishes = []
   const indices = []
 
-  for (let i = 0; i <= SEGMENTS; i++) {
-    const u = i / SEGMENTS
-    const angle = (2 * u - 1) * halfAngle
-    const x = Math.sin(angle) * radius
-    const z = (Math.cos(angle) - 1) * radius
-    positions.push(x, -halfHeight, z, x, halfHeight, z)
-    uvs.push(u, 0, u, 1)
-    if (i < SEGMENTS) {
-      const start = i * 2
-      indices.push(start, start + 2, start + 1, start + 1, start + 2, start + 3)
+  function addRing(inset, depth, facing, coverAmount) {
+    const cornerRadius = corner - inset
+    const centerX = halfWidth - corner
+    const centerY = halfHeight - corner
+    const outline = []
+
+    function addCorner(direction, step) {
+      const theta = step / cornerSegments * Math.PI / 2
+      const outwardX = direction * Math.sin(theta)
+      const outwardY = Math.cos(theta)
+      outline.push([direction * centerX + outwardX * cornerRadius,
+        centerY + outwardY * cornerRadius, outwardX, outwardY])
+    }
+
+    for (let i = cornerSegments; i > 0; i--) addCorner(-1, i)
+    for (let i = 0; i <= SEGMENTS; i++) {
+      outline.push([MathUtils.lerp(-centerX, centerX, i / SEGMENTS), halfHeight - inset, 0, 1])
+    }
+    for (let i = 1; i <= cornerSegments; i++) addCorner(1, i)
+
+    const outward = Math.sqrt(1 - facing ** 2)
+    const ring = []
+    function addPoint([x, y, nx, ny], vertical) {
+      // All sections follow the same cylinder. The sidewalls run behind the cover along its local normal.
+      const angle = x / halfWidth * halfAngle
+      const sine = Math.sin(angle)
+      const cosine = Math.cos(angle)
+      ring.push(positions.length / 3)
+      positions.push(sine * (radius - depth), y * vertical, cosine * (radius - depth) - radius)
+      normals.push(nx * outward * cosine + facing * sine, ny * outward * vertical,
+        facing * cosine - nx * outward * sine)
+      uv.push(x / width + 0.5, y * vertical / (2 * halfHeight) + 0.5)
+      finishes.push(coverAmount, depth / thickness)
+    }
+
+    outline.forEach(point => addPoint(point, -1))
+    for (let i = outline.length - 1; i >= 0; i--) addPoint(outline[i], 1)
+    return ring
+  }
+
+  function cap(ring, front) {
+    const opposite = ring.length - 1
+    for (let i = 0; i < ring.length / 2 - 1; i++) {
+      const [a, b, c, d] = [ring[i], ring[i + 1], ring[opposite - i], ring[opposite - i - 1]]
+      if (front) indices.push(a, b, c, c, b, d)
+      else indices.push(a, c, b, c, d, b)
     }
   }
 
+  const rings = [
+    addRing(bevel, 0, 1, 1),
+    addRing(bevel * 0.29, bevel * 0.29, Math.SQRT1_2, 0.24),
+    addRing(0, bevel, 0, 0),
+    addRing(0, thickness - bevel, 0, 0),
+    addRing(bevel * 0.29, thickness - bevel * 0.29, -Math.SQRT1_2, 0),
+    addRing(bevel, thickness, -1, 0),
+  ]
+
+  cap(rings[0], true)
+  for (let layer = 1; layer < rings.length; layer++) {
+    const front = rings[layer - 1]
+    const rear = rings[layer]
+    for (let i = 0; i < front.length; i++) {
+      const next = (i + 1) % front.length
+      indices.push(front[i], rear[i], front[next], front[next], rear[i], rear[next])
+    }
+  }
+  cap(rings.at(-1), false)
+
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
-  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3))
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
+  geometry.setAttribute('finish', new BufferAttribute(new Float32Array(finishes), 2))
   geometry.setIndex(indices)
   return geometry
 }
 
 const vertexShader = `
+  attribute vec2 finish;
   varying vec2 vPanelUv;
+  varying vec2 vFinish;
+  varying vec3 vNormal;
+  varying vec3 vToCamera;
 
   void main() {
+    vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
     vPanelUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vFinish = finish;
+    vNormal = normalMatrix * normal;
+    vToCamera = -viewPosition.xyz;
+    gl_Position = projectionMatrix * viewPosition;
   }
 `
 
@@ -52,37 +124,60 @@ const fragmentShader = `
   uniform sampler2D coverMap;
   uniform bool hasCover;
   uniform vec2 coverScale;
-  uniform vec2 panelSize;
   uniform vec3 baseColor;
   uniform float panelOpacity;
   uniform float shade;
   uniform float previewShade;
   varying vec2 vPanelUv;
+  varying vec2 vFinish;
+  varying vec3 vNormal;
+  varying vec3 vToCamera;
 
   void main() {
-    float radius = min(13.0, min(panelSize.x, panelSize.y) * 0.045);
-    vec2 local = (vPanelUv - 0.5) * panelSize;
-    vec2 rounded = abs(local) - panelSize * 0.5 + radius;
-    float edge = length(max(rounded, 0.0)) + min(max(rounded.x, rounded.y), 0.0) - radius;
-    float coverage = 1.0 - smoothstep(-0.8, 0.05, edge);
-    if (coverage <= 0.0) discard;
-
-    vec3 color = baseColor;
-    if (hasCover) {
-      vec2 anchor = vec2(0.5, 1.0);
-      vec4 sampleColor = texture2D(coverMap, anchor + (vPanelUv - anchor) * coverScale);
-      color = mix(color, sampleColor.rgb, sampleColor.a);
+    vec3 normal = normalize(vNormal);
+    vec3 view = normalize(vToCamera);
+    vec3 key = vec3(-0.38, 0.55, 0.74);
+    vec3 fill = vec3(0.76, 0.16, 0.63);
+    float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 3.0);
+    float cover = vFinish.x;
+    vec3 shell = vec3(0.0);
+    if (cover < 0.999) {
+      // Cool anodized sidewalls, with a polished chamfer where they meet the cover.
+      float keyLight = max(dot(normal, key), 0.0);
+      float fillLight = max(dot(normal, fill), 0.0);
+      float edgeDepth = vFinish.y;
+      float shoulder = 1.0 - smoothstep(0.12, 0.54, edgeDepth);
+      float lip = exp(-abs(edgeDepth - 0.18) * 31.0);
+      shell = vec3(0.036, 0.046, 0.062) * (0.88 + shoulder * 0.7);
+      shell += vec3(0.38, 0.32, 0.24) * keyLight * keyLight * (0.18 + shoulder * 0.53);
+      shell += vec3(0.24, 0.34, 0.51) * fillLight * fillLight * (0.16 + shoulder * 0.42);
+      shell += vec3(0.11, 0.17, 0.24) * (fresnel * 0.42 + lip * 0.66);
     }
 
-    float flank = smoothstep(0.58, 1.0, abs(vPanelUv.x * 2.0 - 1.0));
     float bottom = pow(1.0 - vPanelUv.y, 3.0);
-    color *= (1.0 - shade) * (1.0 - flank * 0.24 - bottom * 0.07);
-    float border = smoothstep(-1.55, -0.35, edge);
-    color = mix(color, vec3(0.49, 0.58, 0.69), border * 0.58);
-    // Darken the same curved fragments, including the rim, so the mask shares the cover silhouette.
+    vec3 color = shell;
+    if (cover > 0.0) {
+      vec3 artwork = baseColor;
+      if (hasCover) {
+        vec2 anchor = vec2(0.5, 1.0);
+        vec4 sampleColor = texture2D(coverMap, anchor + (vPanelUv - anchor) * coverScale);
+        artwork = mix(artwork, sampleColor.rgb, sampleColor.a);
+      }
+
+      float flank = smoothstep(0.55, 1.0, abs(vPanelUv.x * 2.0 - 1.0));
+      float edge = max(abs(vPanelUv.x - 0.5), abs(vPanelUv.y - 0.5)) * 2.0;
+      float gasket = smoothstep(0.98, 1.0, edge) * 0.28;
+      float reflection = pow(max(dot(normal, normalize(view + key)), 0.0), 18.0);
+      float streak = smoothstep(0.34, 0.87, vPanelUv.y - vPanelUv.x * 0.22);
+      artwork *= 1.0 - flank * 0.19 - bottom * 0.07 - gasket;
+      artwork = mix(artwork, vec3(0.51, 0.63, 0.74), fresnel * 0.16 + reflection * streak * 0.075);
+      color = mix(shell, artwork, cover);
+    }
+
+    // The hover mask follows both the face and the new bevel without spilling into the background.
     float previewVignette = smoothstep(0.14, 0.68, length(vPanelUv - 0.5));
-    color *= 1.0 - previewShade * (0.71 + 0.12 * previewVignette + 0.09 * bottom);
-    gl_FragColor = vec4(color, coverage * panelOpacity);
+    color *= (1.0 - shade) * (1.0 - previewShade * (0.71 + 0.12 * previewVignette + 0.09 * bottom));
+    gl_FragColor = vec4(color, panelOpacity);
     #include <colorspace_fragment>
   }
 `
@@ -102,7 +197,6 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
   const camera = new PerspectiveCamera()
   const loader = new TextureLoader()
   const textures = []
-  const panelSize = new Vector2()
   let pending = works.filter(work => work.img).length
   let disposed = false
   let lost = false
@@ -117,7 +211,6 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
         coverMap: { value: null },
         hasCover: { value: false },
         coverScale: { value: new Vector2(1, 1) },
-        panelSize: { value: panelSize },
         baseColor: { value: new Color(work.bg || '#10131a') },
         panelOpacity: { value: 1 },
         shade: { value: 0 },
@@ -126,7 +219,6 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
       vertexShader,
       fragmentShader,
       transparent: true,
-      depthWrite: false,
     })
     const mesh = new Mesh(geometry, material)
     mesh.visible = false
@@ -138,14 +230,17 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
     if (disposed || lost || pending || !lastPoses || !layout) return
     panels.forEach((panel, i) => {
       const pose = lastPoses[i]
-      panel.visible = Boolean(pose?.visible && pose.opacity > 0)
+      // Fade out the shell before a retreating panel presents its blank back.
+      const exposure = pose?.visible ? 1 - MathUtils.smoothstep(Math.abs(pose.yaw), 58, 75) : 0
+      const opacity = exposure * (pose?.opacity ?? 0)
+      panel.visible = opacity > 0.01
       if (!panel.visible) return
       // CSS places its canvas origin at the center and its positive y points down.
       panel.position.set(pose.x, -pose.y, pose.z)
       panel.rotation.y = MathUtils.degToRad(pose.yaw)
-      panel.material.uniforms.panelOpacity.value = pose.opacity
+      panel.material.uniforms.panelOpacity.value = opacity
       panel.material.uniforms.shade.value = pose.shade
-      panel.material.uniforms.previewShade.value = pose.preview
+      panel.material.uniforms.previewShade.value = pose.preview ?? 0
     })
     renderer.render(scene, camera)
   }
@@ -206,8 +301,7 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
 
       if (layout?.cardWidth !== cardWidth) {
         geometry.dispose()
-        geometry = createFace(cardWidth)
-        panelSize.set(cardWidth, cardWidth / COVER_ASPECT)
+        geometry = createPanel(cardWidth)
         panels.forEach(panel => { panel.geometry = geometry })
       }
 
