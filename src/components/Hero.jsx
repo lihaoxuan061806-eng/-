@@ -21,7 +21,7 @@ export default function Hero({ loaded = false, mobile = false }) {
 
   return (
     <section className="panel hero-panel">
-      <ParticleBackground mobile={mobile} />
+      <ParticleBackground loaded={loaded} mobile={mobile} />
       <div style={{ width: '100%', position: 'relative', zIndex: 1 }}>
         <p className="meta hero-meta" ref={metaRef} style={{ opacity: 0 }}>
           UI Designer · Visual Designer · Portfolio 2026

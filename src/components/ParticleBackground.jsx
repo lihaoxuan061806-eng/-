@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import loadHeroPortrait from './loadHeroPortrait'
 
 const R = Math.PI * (1 + Math.sqrt(5))
 
@@ -51,181 +52,235 @@ function buildCube(count, radius) {
   })
 }
 
-export default function ParticleBackground({ mobile = false }) {
-  const canvasRef = useRef()
+const CAMERA_DISTANCE = 600
+const COLOR_STEPS = 20
+const colors = Array.from({ length: COLOR_STEPS + 1 }, (_, i) => 'rgba(232,240,255,' + i / COLOR_STEPS + ')')
+
+function easeInOut(progress) {
+  return progress * progress * (3 - 2 * progress)
+}
+
+export default function ParticleBackground({ loaded = false, mobile = false }) {
+  const canvasRef = useRef(null)
+  const startIntro = useRef(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
-    let w = canvas.width = canvas.clientWidth
-    let h = canvas.height = canvas.clientHeight
-    let mouseX = w/2, mouseY = h/2, camX = 0, camY = 0
+    if (!ctx) return
 
     const count = mobile ? 3200 : 8000
-    const RADIUS = Math.min(w, h) * 0.32
-    const RADII = [RADIUS, RADIUS, Math.min(w, h) * 0.22]  // globe, tetra, cube
-
     const particles = Array.from({ length: count }, () => ({
-      x: (Math.random()-0.5)*w*1.5,
-      y: (Math.random()-0.5)*h*1.5,
-      z: Math.random()*800+100,
-      r: Math.random()*0.8+0.3,
+      x: (Math.random() - 0.5) * 1.5,
+      y: (Math.random() - 0.5) * 1.5,
+      z: Math.random() * 800 + 100,
+      radius: Math.random() * 0.8 + 0.3,
+      delay: Math.random() * 0.29,
+      turn: Math.random() * 1.3 - 0.25,
     }))
-
-    // shapes[0]=globe, [1]=tetra, [2]=cube
-    const shapes = [buildGlobe(count, RADII[0]), buildTetra(count, RADII[1]), buildCube(count, RADII[2])]
-
-    // state: 0=stars, 1=globe, 2=tetra, 3=cube
-    let state = 0
-    let shapeIdx = -1       // which shape is active (-1=none)
-    const progress = new Float32Array(count)  // 0→1 lerp to current shape
+    const shapes = {
+      globe: buildGlobe(count, 0.32),
+      tetra: buildTetra(count, 0.32),
+      cube: buildCube(count, 0.22),
+    }
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const frame = new Float32Array(count * 4)
+    const origin = new Float32Array(frame.length)
+    let width = 1
+    let height = 1
+    let mouseX = 0
+    let mouseY = 0
+    let camX = 0
+    let camY = 0
     let angle = 0
+    let raf = 0
+    let lastTime = 0
+    let disposed = false
+    let started = false
+    let introPending = false
+    let mode = 'stars'
+    let portrait = []
+    let transition = null
 
-    // from/to positions for current transition
-    let fromPos = null  // null means from star positions
+    function queue() {
+      if (!raf) raf = requestAnimationFrame(draw)
+    }
 
-    const nextState = () => {
-      state = (state + 1) % 4
-      if (state === 0) {
-        // back to stars: lerp from current shape back to star
-        fromPos = shapes[shapeIdx].map(p => ({ ...p }))
-        shapeIdx = -1
-        for (let i = 0; i < count; i++) progress[i] = 0
-      } else {
-        const newIdx = state - 1
-        fromPos = shapeIdx >= 0 ? shapes[shapeIdx].map(p => {
-          // apply current rotation to get actual rendered pos
-          const cosY = Math.cos(angle), sinY = Math.sin(angle)
-          const cosX = Math.cos(0.4), sinX = Math.sin(0.4)
-          const rx = p.x*cosY + p.z*sinY
-          const ry0 = p.y, rz0 = -p.x*sinY + p.z*cosY
-          return { x: rx, y: ry0*cosX - rz0*sinX, z: ry0*sinX + rz0*cosX }
-        }) : null
-        shapeIdx = newIdx
-        for (let i = 0; i < count; i++) progress[i] = 0
+    function startTransition(next, intro = false) {
+      mode = next
+      origin.set(frame)
+      transition = motion.matches ? null : {
+        start: performance.now(),
+        duration: intro ? 1740 : 1050,
       }
+      queue()
     }
 
-    canvas.style.pointerEvents = 'auto'
-    canvas.addEventListener('click', nextState)
-    const onMouseMove = e => { mouseX = e.clientX; mouseY = e.clientY }
-    const onTouch = (e) => {
+    function gather() {
+      if (!introPending || !portrait.length || started) return
+      started = true
+      startTransition('portrait', true)
+    }
+
+    startIntro.current = () => {
+      introPending = true
+      gather()
+    }
+
+    loadHeroPortrait(Math.floor(count * 0.86)).then(points => {
+      if (disposed) return
+      portrait = points
+      gather()
+    }).catch(() => {
+      // The starfield and the geometric shapes remain available if the portrait cannot load.
+    })
+
+    function cycle() {
+      started = true
+      const modes = portrait.length ? ['stars', 'portrait', 'globe', 'tetra', 'cube'] : ['stars', 'globe', 'tetra', 'cube']
+      startTransition(modes[(modes.indexOf(mode) + 1) % modes.length])
+    }
+
+    function pointAt(event) {
       const bounds = canvas.getBoundingClientRect()
-      mouseX = e.clientX - bounds.left
-      mouseY = e.clientY - bounds.top
+      mouseX = event.clientX - bounds.left - width / 2
+      mouseY = event.clientY - bounds.top - height / 2
     }
-    const onKey = (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
-      e.preventDefault()
-      nextState()
+
+    function onKey(event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      cycle()
     }
-    if (mobile) {
-      canvas.addEventListener('pointermove', onTouch)
-      canvas.addEventListener('pointerdown', onTouch)
-      canvas.addEventListener('keydown', onKey)
-    } else window.addEventListener('mousemove', onMouseMove)
 
-    let raf
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h)
-      const cx = w/2, cy = h/2
-      camX += ((mouseX-w/2)*0.04 - camX)*0.05
-      camY += ((mouseY-h/2)*0.02 - camY)*0.05
-      if (shapeIdx >= 0) angle += 0.006
+    function draw(now) {
+      raf = 0
+      const delta = lastTime ? Math.min(now - lastTime, 50) / (1000 / 60) : 1
+      lastTime = now
+      ctx.clearRect(0, 0, width, height)
+      let usedColor = -1
 
-      const cosY = Math.cos(angle), sinY = Math.sin(angle)
-      const cosX = Math.cos(0.4), sinX = Math.sin(0.4)
+      const rotate = shapes[mode]
+      if (!motion.matches) {
+        camX += (mouseX * 0.04 - camX) * 0.05 * delta
+        camY += (mouseY * 0.02 - camY) * 0.05 * delta
+        if (rotate) angle += 0.006 * delta
+      }
+      const cosY = Math.cos(angle)
+      const sinY = Math.sin(angle)
+      const scale = Math.min(width, height)
+      const cx = width / 2
+      const cy = height / 2
+      const portraitSize = mobile ? Math.min(width * 0.84, height * 0.54) : Math.min(width * 0.55, height * 0.53, 540)
+      const portraitY = height * (mobile ? 0.41 : 0.387)
+      const progress = transition ? Math.min(1, (now - transition.start) / transition.duration) : 1
 
       for (let i = 0; i < count; i++) {
         const p = particles[i]
-        if (progress[i] < 1) progress[i] = Math.min(1, progress[i] + 0.014)
-        const t = progress[i]
-        const e = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2
-
-        // star coords
-        if (shapeIdx < 0 && fromPos === null) p.z -= 0.15
-        else if (shapeIdx < 0) p.z -= 0.15 * e  // dispersing back
-        else p.z -= 0.15 * (1 - e)
-        if (p.z <= 0) p.z = 900
-
-        const ss = 600/p.z
-        const starSx = (p.x - camX*(800/p.z))*ss + cx
-        const starSy = (p.y - camY*(800/p.z))*ss + cy
-
-        let tsx, tsy, tsz = 600
-        if (shapeIdx >= 0) {
-          const g = shapes[shapeIdx][i]
-          const rx = g.x*cosY + g.z*sinY
-          const ry0 = g.y, rz0 = -g.x*sinY + g.z*cosY
-          const ry = ry0*cosX - rz0*sinX
-          const rz = ry0*sinX + rz0*cosX + 600
-          const gs = 600/rz
-          tsx = rx*gs + cx; tsy = ry*gs + cy; tsz = rz
-        } else if (fromPos) {
-          // dispersing: target is star pos
-          tsx = starSx; tsy = starSy
-        }
-
-        let sx, sy, size, alpha
-        if (shapeIdx >= 0) {
-          const gs = 600/tsz
-          sx = starSx + (tsx - starSx)*e
-          sy = starSy + (tsy - starSy)*e
-          size = Math.max(0.1, p.r*ss + (p.r*gs*0.5 - p.r*ss)*e)
-          const brightness = e < 1 ? 220 : 255
-          const a = e < 1 ? Math.min(1,(900-p.z)/400)*0.9 : 0.9
-          ctx.beginPath()
-          ctx.arc(sx, sy, size, 0, Math.PI*2)
-          ctx.fillStyle = `rgba(${brightness},${brightness},${brightness},${a})`
-          ctx.fill()
-          continue
-        } else if (fromPos) {
-          // from shape back to stars
-          const fp = fromPos[i]
-          const frx = fp.x*cosY + fp.z*sinY
-          const fry0 = fp.y, frz0 = -fp.x*sinY + fp.z*cosY
-          const fry = fry0*cosX - frz0*sinX
-          const frz = fry0*sinX + frz0*cosX + 600
-          const fgs = 600/frz
-          const fsx = frx*fgs + cx, fsy = fry*fgs + cy
-          sx = fsx + (starSx - fsx)*e
-          sy = fsy + (starSy - fsy)*e
-          size = Math.max(0.1, p.r*fgs*0.5 + (p.r*ss - p.r*fgs*0.5)*e)
-          alpha = 0.7 + (Math.min(1,(900-p.z)/400)*0.9 - 0.7)*e
-          if (e >= 1) fromPos = null
+        const point = mode === 'portrait' ? portrait[i] : null
+        let x, y, radius, alpha
+        if (point) {
+          x = cx + point.x * portraitSize - camX * 0.58
+          y = portraitY + point.y * portraitSize - camY * 0.55
+          radius = (0.37 + p.radius * 0.46 + point.tone * 0.43) * (mobile ? 0.89 : 1)
+          alpha = 0.11 + point.tone * 0.88
+        } else if (rotate) {
+          const { x: gx, y: gy, z: gz } = rotate[i]
+          const depth = (-gx * sinY + gz * cosY) * scale
+          const depthScale = CAMERA_DISTANCE / Math.max(150, CAMERA_DISTANCE + gy * scale * 0.3894 + depth * 0.9211)
+          x = cx + (gx * cosY + gz * sinY) * scale * depthScale
+          y = cy + (gy * scale * 0.9211 - depth * 0.3894) * depthScale
+          radius = Math.max(0.1, p.radius * depthScale * 0.5)
+          alpha = 0.9
         } else {
-          sx = starSx; sy = starSy
-          size = Math.max(0.1, p.r*ss)
-          alpha = Math.min(1,(900-p.z)/400)*0.9
+          if (!motion.matches) p.z -= 0.15 * delta
+          if (p.z < 18) p.z = 900
+          const depthScale = CAMERA_DISTANCE / p.z
+          x = cx + (p.x * width - camX * (800 / p.z)) * depthScale
+          y = cy + (p.y * height - camY * (800 / p.z)) * depthScale
+          radius = Math.max(0.1, p.radius * depthScale)
+          alpha = Math.min(1, (900 - p.z) / 400) * (mode === 'portrait' ? 0.57 : 0.9)
         }
 
-        ctx.beginPath()
-        ctx.arc(sx, sy, size, 0, Math.PI*2)
-        ctx.fillStyle = `rgba(220,220,220,${alpha})`
-        ctx.fill()
-      }
-      raf = requestAnimationFrame(draw)
-    }
-    draw()
+        const offset = i * 4
+        if (transition) {
+          const travel = Math.max(0, Math.min(1, (progress - p.delay) / (1 - p.delay)))
+          const blend = easeInOut(travel)
+          const dx = origin[offset] - x
+          const dy = origin[offset + 1] - y
+          const swirl = point ? travel * (1 - travel) * p.turn * 0.62 : 0
+          x += dx * (1 - blend) - dy * swirl
+          y += dy * (1 - blend) + dx * swirl
+          radius += (origin[offset + 2] - radius) * (1 - blend)
+          alpha += (origin[offset + 3] - alpha) * (1 - blend)
+        }
+        frame[offset] = x
+        frame[offset + 1] = y
+        frame[offset + 2] = radius
+        frame[offset + 3] = alpha
 
-    const onResize = () => {
-      w = canvas.width = canvas.clientWidth
-      h = canvas.height = canvas.clientHeight
-      mouseX = w / 2
-      mouseY = h / 2
+        const color = Math.round(alpha * COLOR_STEPS)
+        if (!color || x + radius < 0 || y + radius < 0 || x - radius > width || y - radius > height) continue
+        if (color !== usedColor) {
+          ctx.fillStyle = colors[color]
+          usedColor = color
+        }
+        if (radius < 0.55) ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius)
+        else {
+          ctx.beginPath()
+          ctx.arc(x, y, radius, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+
+      if (progress === 1) transition = null
+      if (!motion.matches || transition) queue()
     }
-    window.addEventListener('resize', onResize)
+
+    function resize() {
+      const nextWidth = canvas.clientWidth
+      const nextHeight = canvas.clientHeight
+      if (!nextWidth || !nextHeight || (nextWidth === width && nextHeight === height)) return
+      for (const points of [origin, frame]) {
+        for (let i = 0; i < points.length; i += 4) {
+          points[i] *= nextWidth / width
+          points[i + 1] *= nextHeight / height
+        }
+      }
+      width = nextWidth
+      height = nextHeight
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(3_200_000 / (width * height)))
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
+      queue()
+    }
+
+    const observer = new ResizeObserver(resize)
+    observer.observe(canvas)
+    resize()
+    canvas.addEventListener('click', cycle)
+    canvas.addEventListener('keydown', onKey)
+    canvas.addEventListener('pointermove', pointAt)
+    motion.addEventListener('change', queue)
     return () => {
+      disposed = true
+      startIntro.current = null
       cancelAnimationFrame(raf)
-      window.removeEventListener('resize', onResize)
-      window.removeEventListener('mousemove', onMouseMove)
-      canvas.removeEventListener('click', nextState)
-      canvas.removeEventListener('pointermove', onTouch)
-      canvas.removeEventListener('pointerdown', onTouch)
+      observer.disconnect()
+      canvas.removeEventListener('click', cycle)
       canvas.removeEventListener('keydown', onKey)
+      canvas.removeEventListener('pointermove', pointAt)
+      motion.removeEventListener('change', queue)
     }
   }, [mobile])
 
-  return <canvas ref={canvasRef} role={mobile ? 'button' : undefined} tabIndex={mobile ? 0 : undefined}
-    aria-label={mobile ? '切换粒子形态' : undefined} style={{ position:'absolute', inset:0, zIndex:0, width:'100%', height:'100%' }} />
+  useEffect(() => {
+    if (!loaded) return
+    const timer = window.setTimeout(() => startIntro.current?.(), 240)
+    return () => window.clearTimeout(timer)
+  }, [loaded, mobile])
+
+  return <canvas ref={canvasRef} role="button" tabIndex={0}
+    aria-label="切换粒子形态" style={{ position: 'absolute', inset: 0, zIndex: 0, width: '100%', height: '100%' }} />
 }
