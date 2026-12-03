@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { gsap } from 'gsap'
+import LoadingVoxelField from './LoadingVoxelField'
 
 export default function Loader({ onDone, mobile }) {
   const overlayRef = useRef()
@@ -68,6 +69,7 @@ export default function Loader({ onDone, mobile }) {
   return (
     <div ref={overlayRef} className="loading-overlay">
       <div className="loading-atmosphere" aria-hidden="true" />
+      <LoadingVoxelField mobile={mobile} />
 
       <header className="loading-topline">
         <span className="loading-brand">李皓轩 <i>/</i> DESIGN PORTFOLIO</span>
