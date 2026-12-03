@@ -1,6 +1,21 @@
 import { useEffect, useRef } from 'react'
 
 const R = Math.PI * (1 + Math.sqrt(5))
+const GLOBE_RADIUS = 0.32
+const TETRA_RADIUS = 0.32
+const CUBE_HALF_EDGE = 0.22
+const TETRA_VERTICES = [
+  [0, -1, -1 / Math.sqrt(2)], [0, 1, -1 / Math.sqrt(2)],
+  [-1, 0, 1 / Math.sqrt(2)], [1, 0, 1 / Math.sqrt(2)],
+].map(vertex => {
+  const scale = TETRA_RADIUS / Math.hypot(...vertex)
+  return vertex.map(value => value * scale)
+})
+const CUBE_EDGES = [-CUBE_HALF_EDGE, CUBE_HALF_EDGE]
+const SHAPE_VERTICES = {
+  tetra: TETRA_VERTICES,
+  cube: CUBE_EDGES.flatMap(x => CUBE_EDGES.flatMap(y => CUBE_EDGES.map(z => [x, y, z]))),
+}
 
 function buildGlobe(count, radius) {
   return Array.from({ length: count }, (_, i) => {
@@ -10,12 +25,8 @@ function buildGlobe(count, radius) {
   })
 }
 
-function buildTetra(count, radius) {
+function buildTetra(count) {
   // 4 faces of a tetrahedron, distribute points evenly
-  const verts = [
-    [0, -1, -1/Math.sqrt(2)], [0, 1, -1/Math.sqrt(2)],
-    [-1, 0, 1/Math.sqrt(2)], [1, 0, 1/Math.sqrt(2)],
-  ].map(([x,y,z]) => { const l = Math.sqrt(x*x+y*y+z*z); return [x/l*radius, y/l*radius, z/l*radius] })
   const faces = [[0,1,2],[0,1,3],[0,2,3],[1,2,3]]
   return Array.from({ length: count }, (_, i) => {
     const face = faces[i % 4]
@@ -23,9 +34,9 @@ function buildTetra(count, radius) {
     const u = 1 - t - s
     const [a,b,c] = face
     return {
-      x: verts[a][0]*t + verts[b][0]*s + verts[c][0]*u,
-      y: verts[a][1]*t + verts[b][1]*s + verts[c][1]*u,
-      z: verts[a][2]*t + verts[b][2]*s + verts[c][2]*u,
+      x: TETRA_VERTICES[a][0]*t + TETRA_VERTICES[b][0]*s + TETRA_VERTICES[c][0]*u,
+      y: TETRA_VERTICES[a][1]*t + TETRA_VERTICES[b][1]*s + TETRA_VERTICES[c][1]*u,
+      z: TETRA_VERTICES[a][2]*t + TETRA_VERTICES[b][2]*s + TETRA_VERTICES[c][2]*u,
     }
   })
 }
@@ -53,6 +64,8 @@ function buildCube(count, radius) {
 
 const MODES = ['stars', 'globe', 'tetra', 'cube']
 const CAMERA_DISTANCE = 600
+const TILT_SIN = 0.3894
+const TILT_COS = 0.9211
 const COLOR_STEPS = 20
 const colors = Array.from({ length: COLOR_STEPS + 1 }, (_, i) => 'rgba(232,240,255,' + i / COLOR_STEPS + ')')
 
@@ -60,12 +73,37 @@ function easeInOut(progress) {
   return progress * progress * (3 - 2 * progress)
 }
 
+// The common frame uses each shape's projected silhouette, including perspective.
+function projectedBounds(mode, scale, cosY, sinY) {
+  if (mode === 'globe') {
+    const radius = GLOBE_RADIUS * scale
+    const silhouette = CAMERA_DISTANCE * radius / Math.sqrt(CAMERA_DISTANCE ** 2 - radius ** 2)
+    return [-silhouette, -silhouette, silhouette, silhouette]
+  }
+
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const [x, y, z] of SHAPE_VERTICES[mode]) {
+    const depth = -x * sinY + z * cosY
+    const perspective = CAMERA_DISTANCE / (CAMERA_DISTANCE + (y * TILT_SIN + depth * TILT_COS) * scale)
+    const px = (x * cosY + z * sinY) * scale * perspective
+    const py = (y * TILT_COS - depth * TILT_SIN) * scale * perspective
+    left = Math.min(left, px)
+    top = Math.min(top, py)
+    right = Math.max(right, px)
+    bottom = Math.max(bottom, py)
+  }
+  return [left, top, right, bottom]
+}
+
 export default function ParticleBackground({ loaded = false, mobile = false }) {
   const canvasRef = useRef(null)
+  const cueRef = useRef(null)
   const startIntro = useRef(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
+    const cue = cueRef.current
+    const hero = canvas.parentElement
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
@@ -79,17 +117,20 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       turn: Math.random() * 1.3 - 0.25,
     }))
     const shapes = {
-      globe: buildGlobe(count, 0.32),
-      tetra: buildTetra(count, 0.32),
-      cube: buildCube(count, 0.22),
+      globe: buildGlobe(count, GLOBE_RADIUS),
+      tetra: buildTetra(count),
+      cube: buildCube(count, CUBE_HALF_EDGE),
     }
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const frame = new Float32Array(count * 4)
     const origin = new Float32Array(frame.length)
     let width = 1
     let height = 1
+    let shapeSize = 0
+    let shapeCenterY = 0
     let mouseX = 0
     let mouseY = 0
+    let mousePresent = false
     let camX = 0
     let camY = 0
     let angle = 0
@@ -110,6 +151,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
         start: performance.now(),
         duration: intro ? 1740 : 1050,
       }
+      updateCue()
       queue()
     }
 
@@ -124,15 +166,44 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       startTransition(MODES[(MODES.indexOf(mode) + 1) % MODES.length])
     }
 
-    function pointAt(event) {
+    function pointerPosition(event) {
       const bounds = canvas.getBoundingClientRect()
-      mouseX = event.clientX - bounds.left - width / 2
-      mouseY = event.clientY - bounds.top - height / 2
+      return [
+        (event.clientX - bounds.left) * width / bounds.width - width / 2,
+        (event.clientY - bounds.top) * height / bounds.height - height / 2,
+      ]
+    }
+
+    function insideGlobe(x, y) {
+      const dy = y + height / 2 - shapeCenterY
+      return mode === 'globe' && !transition && x * x + dy * dy <= (shapeSize / 2) ** 2
+    }
+
+    function updateCue() {
+      const visible = mousePresent && insideGlobe(mouseX, mouseY)
+      if (visible) {
+        cue.style.transform = 'translate3d(' + (width / 2 + mouseX) + 'px,' + (height / 2 + mouseY) + 'px,0)'
+      }
+      cue.toggleAttribute('data-visible', visible)
+    }
+
+    function pointAt(event) {
+      const [x, y] = pointerPosition(event)
+      mouseX = x
+      mouseY = y
+      mousePresent = event.pointerType === 'mouse'
+      updateCue()
     }
 
     function resetPointer() {
       mouseX = 0
       mouseY = 0
+      mousePresent = false
+      updateCue()
+    }
+
+    function onClick(event) {
+      if (event.target === canvas || insideGlobe(...pointerPosition(event))) cycle()
     }
 
     function onKey(event) {
@@ -157,10 +228,16 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       }
       const cosY = Math.cos(angle)
       const sinY = Math.sin(angle)
-      const scale = globe ? Math.min(width * 0.94, height * 0.74, 780) : Math.min(width, height)
+      const scale = Math.min(width, height, 1000)
       const cx = width / 2
       const cy = height / 2
-      const shapeCenterY = globe ? height * 0.395 : cy
+      let shapeX = cx, shapeY = shapeCenterY, zoom = 1
+      if (shape) {
+        const [left, top, right, bottom] = projectedBounds(mode, scale, cosY, sinY)
+        zoom = shapeSize / Math.max(right - left, bottom - top)
+        shapeX -= (left + right) * zoom / 2
+        shapeY -= (top + bottom) * zoom / 2
+      }
       const progress = transition ? Math.min(1, (now - transition.start) / transition.duration) : 1
 
       for (let i = 0; i < count; i++) {
@@ -169,10 +246,10 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
         if (shape) {
           const { x: gx, y: gy, z: gz } = shape[i]
           const depth = (-gx * sinY + gz * cosY) * scale
-          const viewDepth = gy * scale * 0.3894 + depth * 0.9211
-          const depthScale = CAMERA_DISTANCE / Math.max(150, CAMERA_DISTANCE + viewDepth)
-          x = cx + (gx * cosY + gz * sinY) * scale * depthScale
-          y = shapeCenterY + (gy * scale * 0.9211 - depth * 0.3894) * depthScale
+          const viewDepth = gy * scale * TILT_SIN + depth * TILT_COS
+          const depthScale = CAMERA_DISTANCE / (CAMERA_DISTANCE + viewDepth)
+          x = shapeX + (gx * cosY + gz * sinY) * scale * depthScale * zoom
+          y = shapeY + (gy * scale * TILT_COS - depth * TILT_SIN) * depthScale * zoom
           radius = Math.max(0.1, p.radius * depthScale * 0.5)
           alpha = globe ? 0.60 - viewDepth / scale * 0.86 : 0.9
         } else {
@@ -216,7 +293,10 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
         }
       }
 
-      if (progress === 1) transition = null
+      if (transition && progress === 1) {
+        transition = null
+        updateCue()
+      }
       if (!motion.matches || transition) queue()
     }
 
@@ -232,6 +312,9 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       }
       width = nextWidth
       height = nextHeight
+      shapeSize = Math.min(width, height) * 0.54
+      shapeCenterY = height * 0.46
+      resetPointer()
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(3_200_000 / (width * height)))
       canvas.width = Math.round(width * dpr)
       canvas.height = Math.round(height * dpr)
@@ -242,19 +325,22 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
     resize()
-    canvas.addEventListener('click', cycle)
+    hero.addEventListener('click', onClick)
     canvas.addEventListener('keydown', onKey)
-    canvas.addEventListener('pointermove', pointAt)
-    canvas.addEventListener('pointerleave', resetPointer)
+    hero.addEventListener('pointermove', pointAt)
+    hero.addEventListener('pointerleave', resetPointer)
+    window.addEventListener('blur', resetPointer)
     motion.addEventListener('change', queue)
     return () => {
       startIntro.current = null
       cancelAnimationFrame(raf)
       observer.disconnect()
-      canvas.removeEventListener('click', cycle)
+      resetPointer()
+      hero.removeEventListener('click', onClick)
       canvas.removeEventListener('keydown', onKey)
-      canvas.removeEventListener('pointermove', pointAt)
-      canvas.removeEventListener('pointerleave', resetPointer)
+      hero.removeEventListener('pointermove', pointAt)
+      hero.removeEventListener('pointerleave', resetPointer)
+      window.removeEventListener('blur', resetPointer)
       motion.removeEventListener('change', queue)
     }
   }, [mobile])
@@ -265,6 +351,13 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     return () => window.clearTimeout(timer)
   }, [loaded, mobile])
 
-  return <canvas ref={canvasRef} role="button" tabIndex={0}
-    aria-label="切换粒子形态" style={{ position: 'absolute', inset: 0, zIndex: 0, width: '100%', height: '100%' }} />
+  return (
+    <>
+      <canvas ref={canvasRef} role="button" tabIndex={0}
+        aria-label="切换粒子形态" style={{ position: 'absolute', inset: 0, zIndex: 0, width: '100%', height: '100%' }} />
+      <span ref={cueRef} className="hero-particle-cue" aria-hidden="true">
+        <span className="hero-particle-cue-label">点我试试</span>
+      </span>
+    </>
+  )
 }

@@ -1,5 +1,44 @@
 .hero-panel { align-items: flex-end; padding-bottom: 12vh; }
 .hero-meta { margin-bottom: 2rem; }
+.hero-particle-cue {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.hero-particle-cue-label {
+  position: absolute;
+  top: 0;
+  left: 24px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 7px 11px;
+  border: 1px solid #cdd9ed5c;
+  border-radius: 99px;
+  color: #f2f5fb;
+  background: linear-gradient(135deg, #222733, #111318);
+  box-shadow: 0 4px 16px #0008, inset 0 1px #ffffff0f;
+  font: 500 .75rem/1.25 var(--font-sans);
+  letter-spacing: .08em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-5px, -50%);
+  transition: opacity .18s ease, transform .18s ease;
+}
+.hero-particle-cue-label::before {
+  content: '✦';
+  color: #c1d2f0;
+  font-size: .7rem;
+}
+.hero-particle-cue[data-visible] .hero-particle-cue-label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-particle-cue-label { transition: none; }
+}
 .hero-name-logo {
   display: block;
   width: clamp(28rem, 58vw, 84rem);
