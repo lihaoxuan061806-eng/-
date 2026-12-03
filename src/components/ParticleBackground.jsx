@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import loadHeroPortrait from './loadHeroPortrait'
+import loadHeroPortrait, { PORTRAIT_FOCAL_LENGTH } from './loadHeroPortrait'
 
 const R = Math.PI * (1 + Math.sqrt(5))
 
@@ -100,6 +100,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     let introPending = false
     let mode = 'stars'
     let portrait = []
+    let portraitStarted = 0
     let transition = null
 
     function queue() {
@@ -108,6 +109,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
 
     function startTransition(next, intro = false) {
       mode = next
+      if (next === 'portrait') portraitStarted = performance.now()
       origin.set(frame)
       transition = motion.matches ? null : {
         start: performance.now(),
@@ -147,6 +149,11 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       mouseY = event.clientY - bounds.top - height / 2
     }
 
+    function resetPointer() {
+      mouseX = 0
+      mouseY = 0
+    }
+
     function onKey(event) {
       if (event.key !== 'Enter' && event.key !== ' ') return
       event.preventDefault()
@@ -175,15 +182,38 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       const portraitY = height * (mobile ? 0.41 : 0.387)
       const progress = transition ? Math.min(1, (now - transition.start) / transition.duration) : 1
 
+      const portraitTime = motion.matches ? 0 : Math.max(0, now - portraitStarted)
+      const reveal = motion.matches ? 1 : easeInOut(Math.min(1, Math.max(0, (portraitTime - 1380) / 1800)))
+      const idleYaw = Math.sin(Math.max(0, portraitTime - 2330) * 0.00072) * 0.38
+      const pointerYaw = mobile || motion.matches ? 0 : camX / width * 18
+      const yaw = Math.max(-0.76, Math.min(0.76, -0.70 * (1 - reveal) + (idleYaw + pointerYaw) * reveal))
+      const pitch = motion.matches ? 0 : 0.07 * (1 - reveal) - camY / height * 9 * reveal
+      const yawCos = Math.cos(yaw), yawSin = Math.sin(yaw)
+      const pitchCos = Math.cos(pitch), pitchSin = Math.sin(pitch)
+
       for (let i = 0; i < count; i++) {
         const p = particles[i]
         const point = mode === 'portrait' ? portrait[i] : null
         let x, y, radius, alpha
         if (point) {
-          x = cx + point.x * portraitSize - camX * 0.58
-          y = portraitY + point.y * portraitSize - camY * 0.55
-          radius = (0.37 + p.radius * 0.46 + point.tone * 0.43) * (mobile ? 0.89 : 1)
-          alpha = 0.11 + point.tone * 0.88
+          const horizontal = point.x * yawCos + point.z * yawSin
+          const depth = point.z * yawCos - point.x * yawSin
+          const vertical = point.y * pitchCos - depth * pitchSin
+          const viewDepth = depth * pitchCos + point.y * pitchSin
+          const zoom = PORTRAIT_FOCAL_LENGTH / (PORTRAIT_FOCAL_LENGTH - viewDepth)
+          x = cx + horizontal * portraitSize * zoom
+          y = portraitY + vertical * portraitSize * zoom
+
+          const normalX = point.nx * yawCos + point.nz * yawSin
+          const normalDepth = point.nz * yawCos - point.nx * yawSin
+          const normalY = point.ny * pitchCos - normalDepth * pitchSin
+          const normalZ = normalDepth * pitchCos + point.ny * pitchSin
+          const facing = normalZ * (PORTRAIT_FOCAL_LENGTH - viewDepth) - normalX * horizontal - normalY * vertical
+          const visible = easeInOut(Math.max(0, Math.min(1, (facing + 0.02) / 0.29)))
+          const lit = Math.max(0, -normalX * 0.44 - normalY * 0.33 + normalZ * 0.77)
+          const rim = 1 - Math.max(0, Math.min(1, facing / 1.5))
+          radius = (0.32 + p.radius * 0.46 + point.tone * 0.42) * (mobile ? 0.87 : 1) * zoom
+          alpha = Math.min(1, ((0.10 + point.tone * 0.85) * (0.78 + lit * 0.30) + rim * rim * 0.21) * visible)
         } else if (rotate) {
           const { x: gx, y: gy, z: gz } = rotate[i]
           const depth = (-gx * sinY + gz * cosY) * scale
@@ -262,6 +292,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     canvas.addEventListener('click', cycle)
     canvas.addEventListener('keydown', onKey)
     canvas.addEventListener('pointermove', pointAt)
+    canvas.addEventListener('pointerleave', resetPointer)
     motion.addEventListener('change', queue)
     return () => {
       disposed = true
@@ -271,6 +302,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       canvas.removeEventListener('click', cycle)
       canvas.removeEventListener('keydown', onKey)
       canvas.removeEventListener('pointermove', pointAt)
+      canvas.removeEventListener('pointerleave', resetPointer)
       motion.removeEventListener('change', queue)
     }
   }, [mobile])
