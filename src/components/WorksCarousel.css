@@ -1,19 +1,49 @@
-.work-card {
+.works-deck {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  aspect-ratio: 760 / 460;
-  backface-visibility: hidden;
-  visibility: visible;
-  transition: transform var(--card-turn-duration) cubic-bezier(.22,.61,.36,1),
-    opacity var(--card-turn-duration) ease, visibility 0s;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  perspective: clamp(700px, 95vw, 1850px);
+  perspective-origin: 50% 48%;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
 }
 
-.work-card[data-active="false"] { pointer-events: none; }
-.work-card[data-visible="true"] { will-change: transform, opacity; }
-.work-card[data-visible="false"] {
+.works-deck[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+.works-orbit-track { position: relative; width: 0; height: 0; transform-style: preserve-3d; }
+
+.work-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(52vw, 960px);
+  aspect-ratio: 760 / 460;
+  backface-visibility: hidden;
   visibility: hidden;
-  transition-delay: 0s, 0s, var(--card-turn-duration);
+}
+
+.work-card--mobile { width: var(--work-card-width); }
+.work-card[data-active="false"], .works-scene[data-moving="true"] .work-card-face { pointer-events: none; }
+
+.works-logo-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.works-logo-stage[data-retreating="true"] { animation: works-logo-retreat .88s cubic-bezier(.18,.65,.33,1) both; }
+.works-orbit-caption { animation: works-caption-enter .35s ease-out both; }
+
+@keyframes works-logo-retreat {
+  0% { opacity: 1; transform: none; }
+  38% { opacity: .82; }
+  100% { opacity: 0; transform: translate3d(-3%, 4%, 0) scale(.65); }
+}
+
+@keyframes works-caption-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 .work-card-aura {
@@ -69,9 +99,8 @@
 }
 
 .work-card-shade {
-  opacity: var(--work-shade);
+  opacity: var(--work-shade, 0);
   background: #000;
-  transition: opacity .45s ease;
 }
 
 .work-card-preview-shade {
@@ -93,15 +122,15 @@
   filter: drop-shadow(0 8px 16px #0009);
 }
 
-.work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:hover) .work-card-face {
+.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-face {
   transform: scale(1.04);
 }
-.work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:hover) .work-card-aura,
-.work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:hover) .work-card-preview-shade {
+.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-aura,
+.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-preview-shade {
   opacity: 1;
 }
-.work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:hover) .work-card-mockup {
+.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-mockup {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
-.work-card--desktop[data-active="true"]:hover .work-card-mockup { transition-delay: .2s; }
+.works-scene[data-moving="false"] .work-card--desktop[data-active="true"]:is(:hover, :focus-within) .work-card-mockup { transition-delay: .2s; }

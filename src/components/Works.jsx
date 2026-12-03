@@ -1,7 +1,6 @@
 ﻿import { useState, useRef, useEffect } from 'react'
 import { gsap } from 'gsap'
-import WorksCarousel, { CARD_TURN_MS } from './WorksCarousel'
-import { works as carouselWorks } from './workData'
+import WorksCarousel from './WorksCarousel'
 import MobileWorks from './MobileWorks'
 
 const works = [
@@ -20,8 +19,6 @@ const works = [
   { id: 3, title: '娲诲姩瀹ｄ紶璁捐', cat: 'PUBLICITY DESIGN', year: '2025', bg: '#0a0d0a', tags: ['H5璁捐', '娴锋姤璁捐', '鍦烘櫙寤烘ā'] },
   { id: 4, title: 'IP 璁捐', cat: 'IP DESIGN', year: '2025', bg: '#0f0a0f', img: '/ip-design.png', mockup: '/ip-mockup.png', tags: ['褰㈣薄璁捐', '钀ラ攢娴锋姤', '浜虹墿鍛ㄨ竟'] },
 ]
-
-const WORK_COUNT = carouselWorks.length
 
 function WorkCard({ work, onClick, delay }) {
   const cardRef = useRef()
@@ -115,42 +112,14 @@ function WorkCard({ work, onClick, delay }) {
 }
 
 export default function Works({ mobile = false }) {
-  const [activeIdx, setActiveIdx] = useState(0)
   const [carouselPhase, setCarouselPhase] = useState(0)
-  const heroRef = useRef()
-  const wheelLockUntil = useRef(0)
-
-  useEffect(() => {
-    if (mobile) return
-    const onWheel = (e) => {
-      if (carouselPhase < 2 || e.deltaY === 0 || !heroRef.current) return
-      const rect = heroRef.current.getBoundingClientRect()
-      if (rect.bottom <= 0 || rect.top >= window.innerHeight) return
-
-      e.preventDefault()
-      if (Math.abs(e.deltaY) < 4 || performance.now() < wheelLockUntil.current) return
-
-      // Keep the wheel lock aligned with the card transition so a second
-      // event cannot interrupt the 3D rotation halfway through.
-      wheelLockUntil.current = performance.now() + CARD_TURN_MS + 40
-      const direction = e.deltaY > 0 ? 1 : -1
-      setActiveIdx(i => (i + direction + WORK_COUNT) % WORK_COUNT)
-    }
-
-    window.addEventListener('wheel', onWheel, { passive: false })
-    return () => window.removeEventListener('wheel', onWheel)
-  }, [carouselPhase, mobile])
 
   return (
     <>
-      <div ref={heroRef} className="works-viewport">
-        <WorksCarousel activeIdx={activeIdx} onSelect={setActiveIdx} onPhaseChange={setCarouselPhase} mobile={mobile} />
+      <div className="works-viewport">
+        <WorksCarousel onPhaseChange={setCarouselPhase} mobile={mobile} />
       </div>
       {mobile && carouselPhase >= 2 && <MobileWorks />}
     </>
   )
 }
-
-
-
-

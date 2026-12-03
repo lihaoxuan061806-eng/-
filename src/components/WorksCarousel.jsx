@@ -1,4 +1,4 @@
-﻿import { Component, useRef, useState, useEffect } from 'react'
+﻿import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Text3D, Center } from '@react-three/drei'
 import { gsap } from 'gsap'
@@ -7,10 +7,10 @@ import Beams from './Beams'
 import LocalChromeMaterial from './LocalChromeMaterial'
 
 import { works } from './workData'
+import useWorksOrbit from './useWorksOrbit'
 import './WorksCarousel.css'
 
 const N = works.length
-export const CARD_TURN_MS = 760
 
 class WebGLScene extends Component {
   state = { unavailable: false }
@@ -39,97 +39,125 @@ function LHXCenter({ mobile }) {
   )
 }
 
-function getCardStyle(i, activeIdx) {
-  const diff = ((i - activeIdx + N) % N)
-  const d = diff > N / 2 ? diff - N : diff
-  const configs = {
-    '-2': { x: -1050, z: -360, ry: 62,  rx: 3,  scale: 0.45, opacity: 0.1, shade: 0.5 },
-    '-1': { x: -690,  z: -220, ry: 48,  rx: 2,  scale: 0.59, opacity: 0.68, shade: 0.26 },
-    '0':  { x: 0,     z: 0,    ry: 0,   rx: 0,  scale: 1,    opacity: 1,    shade: 0 },
-    '1':  { x: 690,   z: -220, ry: -48, rx: 2,  scale: 0.59, opacity: 0.68, shade: 0.26 },
-    '2':  { x: 1050,  z: -360, ry: -62, rx: 3,  scale: 0.45, opacity: 0.1, shade: 0.5 },
-  }
-  const style = configs[Math.max(-2, Math.min(2, d))]
-  return { ...style, opacity: Math.abs(d) > 2 ? 0 : style.opacity, distance: d }
-}
-
-function WorkPanel({ w, i, activeIdx, onOpen, mobile, preview, onPreview, ready }) {
-  const isActive = i === activeIdx
-  const { x, z, ry, rx, scale, opacity, shade, distance } = getCardStyle(i, activeIdx)
-  const mockupWidth = w.mockupWidth ?? (w.id === 3 ? '88%' : [5, 6].includes(w.id) ? '38%' : '55%')
-  const scaledX = x * Math.min(1, Math.max(0.58, window.innerWidth / 1280))
-  const xTransform = mobile ? `${-50 + x / 690 * 74}%` : `calc(-50% + ${scaledX}px)`
-  const showPreview = mobile && isActive && preview
-
+function WorkPanel({ work, setCard, active, onOpen, mobile, preview, onPreview, ready, nearby }) {
+  const previewWidth = work.mockupWidth ?? (work.id === 3 ? '88%' : [5, 6].includes(work.id) ? '38%' : '55%')
+  const showPreview = mobile && active && preview
+  const openDetails = () => { if (active && ready) onOpen(work) }
   return (
-    <div className={mobile ? 'work-card' : 'work-card work-card--desktop'}
-      data-active={isActive} data-visible={opacity > 0} data-preview={showPreview} style={{
-        width: mobile ? 'var(--work-card-width)' : 'min(760px, 76vw)',
-        transform: `translate3d(${xTransform}, -50%, ${mobile ? z * 0.27 : z}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${scale})`,
-        opacity, zIndex: isActive ? 12 : 8 - Math.abs(distance),
-        '--work-shade': shade, '--work-preview-width': mockupWidth,
-      }}>
+    <div ref={setCard} className={mobile ? 'work-card work-card--mobile' : 'work-card work-card--desktop'}
+      data-active={active} data-preview={showPreview} style={{ '--work-preview-width': previewWidth }}>
       <div className="work-card-aura" aria-hidden="true" />
-      <div className="work-card-face" onClick={mobile ? undefined : () => isActive && onOpen(w)}
-        style={{ backgroundColor: w.bg }}>
-        {w.img ? <img src={w.img} alt={w.title} decoding="async" />
-          : <div className="work-card-placeholder">{String(w.id).padStart(2, '0')}</div>}
+      <div className="work-card-face" style={{ backgroundColor: work.bg }}
+        role={!mobile && active ? 'button' : undefined}
+        tabIndex={!mobile && active && ready ? 0 : undefined}
+        aria-label={!mobile && active ? work.title + ' · 查看详情' : undefined}
+        onClick={mobile ? undefined : openDetails}
+        onKeyDown={event => {
+          if (mobile || !active || !ready || (event.key !== 'Enter' && event.key !== ' ')) return
+          event.preventDefault()
+          openDetails()
+        }}>
+        {work.img ? <img src={work.img} alt={work.title} decoding="async" draggable={false} />
+          : <div className="work-card-placeholder">{String(work.id).padStart(2, '0')}</div>}
         <div className="work-card-light" aria-hidden="true" />
         <div className="work-card-shade" aria-hidden="true" />
         <div className="work-card-preview-shade" aria-hidden="true" />
-        {mobile && isActive && ready && w.mockup && (
+        {mobile && active && ready && work.mockup && (
           <button className="work-card-preview" type="button" onClick={onPreview}
-            aria-pressed={showPreview} aria-label={w.title + ' · 效果图预览'}>
+            aria-pressed={showPreview} aria-label={work.title + ' · 效果图预览'}>
             <span aria-hidden="true">{showPreview ? '收起预览' : '点按预览'}</span>
           </button>
         )}
       </div>
-      {w.mockup && Math.abs(distance) <= 1 && (
-        <img className="work-card-mockup" src={w.mockup} alt="" aria-hidden="true" decoding="async" />
+      {work.mockup && nearby && (
+        <img className="work-card-mockup" src={work.mockup} alt="" aria-hidden="true" decoding="async" draggable={false} />
       )}
     </div>
   )
 }
 
-export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobile }) {
-  const work = works[activeIdx]
+export default function WorksCarousel({ onPhaseChange, mobile }) {
+  const [activeIdx, setActiveIdx] = useState(0)
   const [selected, setSelected] = useState(null)
   const [phase, setPhase] = useState(0)
   const [preview, setPreview] = useState(false)
+  const [moving, setMoving] = useState(false)
+  const [logoRetreat, setLogoRetreat] = useState(false)
+  const sceneRef = useRef(null)
   const lhxCanvasRef = useRef()
-  const touchStart = useRef(null)
+  const pointerStart = useRef(null)
   const ignoreClickUntil = useRef(0)
+  const work = works[activeIdx]
 
-  const advancePhase = (p) => {
-    setPhase(p)
-    onPhaseChange?.(p)
-  }
+  const onIndexChange = useCallback(index => {
+    setActiveIdx(index)
+    setPreview(false)
+  }, [])
+  const onIntroEnd = useCallback(() => setLogoRetreat(false), [])
+  const { cardRefs, enter, step, beginDrag, drag, endDrag, cancelDrag, wheel } = useWorksOrbit({
+    count: N, enabled: phase >= 2, sceneRef, onIndexChange, onMotionChange: setMoving, onIntroEnd,
+  })
+
+  const advancePhase = useCallback((next) => {
+    if (next === 2) setLogoRetreat(true)
+    setPhase(next)
+    onPhaseChange?.(next)
+  }, [onPhaseChange])
+
+  useLayoutEffect(() => {
+    if (phase === 2) enter()
+  }, [phase, enter])
 
   const move = (direction) => {
+    if (logoRetreat || selected) return
     setPreview(false)
-    onSelect(index => (index + direction + N) % N)
+    step(direction)
   }
 
   const startGesture = (event) => {
-    if (!event.isPrimary || event.pointerType === 'mouse') return
-    if (event.target.closest('button') && !event.target.closest('.work-card-preview')) return
-    touchStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    if (!event.isPrimary || event.button !== 0 || selected || logoRetreat) return
+    if (phase !== 2 && !(phase === 1 && mobile)) return
+    if (event.target.closest('button, a') && !event.target.closest('.work-card-preview')) return
+    pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY, intent: null }
+  }
+
+  const moveGesture = (event) => {
+    const start = pointerStart.current
+    if (phase !== 2 || start?.id !== event.pointerId || start.intent === 'vertical') return
+    if (!start.intent) {
+      const dx = Math.abs(event.clientX - start.x)
+      const dy = Math.abs(event.clientY - start.y)
+      if (Math.max(dx, dy) < 8) return
+      if (dx <= dy * 1.12) {
+        start.intent = 'vertical'
+        return
+      }
+      start.intent = 'drag'
+      setPreview(false)
+      beginDrag(start.x)
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+    drag(event.clientX)
   }
 
   const endGesture = (event) => {
-    const start = touchStart.current
+    const start = pointerStart.current
     if (start?.id !== event.pointerId) return
-    touchStart.current = null
-    const x = event.clientX - start.x
-    const y = event.clientY - start.y
-    if (phase === 1 && (y < -36 || Math.abs(x) > 44)) {
-      advancePhase(2)
-    } else if (phase === 2 && Math.abs(x) > 34 && Math.abs(x) > 1.15 * Math.abs(y)) {
+    pointerStart.current = null
+    if (start.intent === 'drag') {
+      drag(event.clientX)
+      endDrag()
       ignoreClickUntil.current = performance.now() + 350
-      move(x < 0 ? 1 : -1)
+    } else if (phase === 1 && (event.clientY - start.y < -36 || Math.abs(event.clientX - start.x) > 44)) {
+      advancePhase(2)
     }
   }
 
+  const cancelGesture = (event) => {
+    if (pointerStart.current?.id !== event.pointerId) return
+    if (pointerStart.current.intent === 'drag') cancelDrag()
+    pointerStart.current = null
+  }
   const rippleRef = useRef()
   const ripple2Ref = useRef()
   const ripple3Ref = useRef()
@@ -287,26 +315,37 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
   }, [phase, mobile])
 
   useEffect(() => {
-    if (mobile || phase !== 1) return
-    const onWheel = (e) => {
-      if (e.deltaY > 0) advancePhase(2)
+    const scene = sceneRef.current
+    if (mobile || !scene || phase === 0) return
+    const onWheel = (event) => {
+      if (selected || event.ctrlKey) return
+      if (phase === 1) {
+        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+        if (delta > 0) {
+          event.preventDefault()
+          advancePhase(2)
+        }
+      } else if (logoRetreat) event.preventDefault()
+      else wheel(event)
     }
-    window.addEventListener('wheel', onWheel, { passive: true })
-    return () => window.removeEventListener('wheel', onWheel)
-  }, [phase, mobile])
+    scene.addEventListener('wheel', onWheel, { passive: false })
+    return () => scene.removeEventListener('wheel', onWheel)
+  }, [advancePhase, logoRetreat, mobile, phase, selected, wheel])
 
   return (
-    <div className="works-scene" data-phase={phase}
-      onPointerDown={mobile ? startGesture : undefined}
-      onPointerUp={mobile ? endGesture : undefined}
-      onPointerCancel={() => { touchStart.current = null }}
+    <div ref={sceneRef} className="works-scene" data-phase={phase} data-moving={moving}
+      onPointerDown={startGesture}
+      onPointerMove={moveGesture}
+      onPointerUp={endGesture}
+      onPointerCancel={cancelGesture}
+      onLostPointerCapture={cancelGesture}
       onClickCapture={event => {
-        if (event.target.closest('.work-card-preview') && event.detail > 0 && performance.now() < ignoreClickUntil.current) {
+        if (event.target.closest('.work-card') && event.detail > 0 && performance.now() < ignoreClickUntil.current) {
           event.preventDefault()
           event.stopPropagation()
         }
       }}
-      style={{ width: '100%', height: '100%', position: 'relative', '--card-turn-duration': CARD_TURN_MS + 'ms' }}>
+      style={{ width: '100%', height: '100%', position: 'relative' }}>
       <div style={{
         position: 'absolute', inset: '-12%', zIndex: 1, pointerEvents: 'none', opacity: 0.5,
         transform: 'perspective(900px) rotateX(4deg) scale(1.06)',
@@ -354,11 +393,8 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
 
       <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', background: 'radial-gradient(ellipse 85% 85% at 50% 50%, transparent 30%, rgba(0,0,0,0.88) 100%)' }} />
 
-      {phase === 1 && (
-        <div style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1,
-          opacity: 1, transition: 'opacity 1s ease',
-        }}>
+      {(phase === 1 || logoRetreat) && (
+        <div className="works-logo-stage" data-retreating={logoRetreat} aria-hidden="true">
           <WebGLScene fallback={<span className="works-logo-fallback">LHX</span>}>
           <Canvas camera={{ position: [0, 0, 5], fov: 45 }} dpr={mobile ? [1, 1.15] : [1, 1.5]}>
             <ambientLight intensity={0.75} />
@@ -390,18 +426,14 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
         </div>
       )}
 
-      <div className="works-deck" style={{
-        position: 'absolute', zIndex: 2,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        perspective: '1400px', perspectiveOrigin: '50% 55%',
-        opacity: phase >= 2 ? 1 : 0,
-        transition: 'opacity 1s ease',
-        pointerEvents: phase >= 2 ? 'auto' : 'none',
-      }}>
-        <div style={{ width: 0, height: 0, transformStyle: 'preserve-3d' }}>
-          {works.map((w, i) => (
-            <WorkPanel key={w.id} w={w} i={i} activeIdx={activeIdx} onOpen={setSelected}
-              mobile={mobile} preview={preview} ready={phase >= 2} onPreview={() => setPreview(value => !value)} />
+      <div className="works-deck" aria-hidden={phase < 2}>
+        <div className="works-orbit-track">
+          {works.map((item, index) => (
+            <WorkPanel key={item.id} work={item}
+              setCard={element => { cardRefs.current[index] = element }}
+              active={index === activeIdx} nearby={Math.min(Math.abs(index - activeIdx), N - Math.abs(index - activeIdx)) <= 1}
+              onOpen={setSelected} mobile={mobile} preview={preview} ready={phase >= 2 && !moving}
+              onPreview={() => setPreview(value => !value)} />
           ))}
         </div>
       </div>
@@ -413,7 +445,7 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
       }} />
 
       {phase >= 2 && (
-        <div className="works-caption" aria-live={mobile ? 'polite' : undefined} style={{ position: 'absolute', bottom: '3rem', left: '8vw', pointerEvents: 'none', zIndex: 3 }}>
+        <div key={work.id} className="works-caption works-orbit-caption" aria-live={mobile ? 'polite' : undefined} style={{ position: 'absolute', bottom: '3rem', left: '8vw', pointerEvents: 'none', zIndex: 3 }}>
           <p className="meta" style={{ marginBottom: '0.5rem' }}>{work.cat} {work.year}</p>
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.5rem,3vw,3rem)', fontWeight: 900 }}>{work.title}</h2>
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem', flexWrap: 'wrap' }}>
@@ -435,7 +467,7 @@ export default function WorksCarousel({ activeIdx, onSelect, onPhaseChange, mobi
       {mobile && phase >= 2 && (
         <div className="works-touch-controls">
           <button type="button" onClick={() => move(-1)} aria-label="上一件作品">←</button>
-          <button type="button" className="works-open-detail" onClick={() => setSelected(work)}>查看详情 ↗</button>
+          <button type="button" className="works-open-detail" disabled={moving} onClick={() => setSelected(work)}>查看详情 ↗</button>
           <span aria-label="作品进度">{activeIdx + 1} / {N}</span>
           <button type="button" onClick={() => move(1)} aria-label="下一件作品">→</button>
         </div>
