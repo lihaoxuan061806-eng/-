@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { buildFeaturedShapes } from './heroParticleShapes'
 
 const R = Math.PI * (1 + Math.sqrt(5))
 const GLOBE_RADIUS = 0.32
@@ -62,7 +63,7 @@ function buildCube(count, radius) {
   })
 }
 
-const MODES = ['stars', 'globe', 'tetra', 'cube']
+const MODES = ['stars', 'globe', 'tetra', 'cube', 'orbitO', 'mobius', 'galaxy']
 const CAMERA_DISTANCE = 600
 const TILT_SIN = 0.3894
 const TILT_COS = 0.9211
@@ -73,20 +74,37 @@ function easeInOut(progress) {
   return progress * progress * (3 - 2 * progress)
 }
 
-// The common frame uses each shape's projected silhouette, including perspective.
-function projectedBounds(mode, scale, cosY, sinY) {
-  if (mode === 'globe') {
+function projectionFor(yaw, roll, scale) {
+  const cosY = Math.cos(yaw)
+  const sinY = Math.sin(yaw)
+  const cosR = Math.cos(roll)
+  const sinR = Math.sin(roll)
+  return {
+    xx: cosY * cosR * scale,
+    xy: -cosY * sinR * scale,
+    xz: sinY * scale,
+    yx: (TILT_COS * sinR + TILT_SIN * sinY * cosR) * scale,
+    yy: (TILT_COS * cosR - TILT_SIN * sinY * sinR) * scale,
+    yz: -TILT_SIN * cosY * scale,
+    zx: (TILT_SIN * sinR - TILT_COS * sinY * cosR) * scale,
+    zy: (TILT_SIN * cosR + TILT_COS * sinY * sinR) * scale,
+    zz: TILT_COS * cosY * scale,
+  }
+}
+
+// Frame the projected silhouette using the same camera as the particles.
+function projectedBounds(vertices, scale, { xx, xy, xz, yx, yy, yz, zx, zy, zz }) {
+  if (!vertices) {
     const radius = GLOBE_RADIUS * scale
     const silhouette = CAMERA_DISTANCE * radius / Math.sqrt(CAMERA_DISTANCE ** 2 - radius ** 2)
     return [-silhouette, -silhouette, silhouette, silhouette]
   }
 
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
-  for (const [x, y, z] of SHAPE_VERTICES[mode]) {
-    const depth = -x * sinY + z * cosY
-    const perspective = CAMERA_DISTANCE / (CAMERA_DISTANCE + (y * TILT_SIN + depth * TILT_COS) * scale)
-    const px = (x * cosY + z * sinY) * scale * perspective
-    const py = (y * TILT_COS - depth * TILT_SIN) * scale * perspective
+  for (const [x, y, z] of vertices) {
+    const perspective = CAMERA_DISTANCE / (CAMERA_DISTANCE + x * zx + y * zy + z * zz)
+    const px = (x * xx + y * xy + z * xz) * perspective
+    const py = (x * yx + y * yy + z * yz) * perspective
     left = Math.min(left, px)
     top = Math.min(top, py)
     right = Math.max(right, px)
@@ -118,9 +136,10 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       turn: Math.random() * 1.3 - 0.25,
     }))
     const shapes = {
-      globe: buildGlobe(count, GLOBE_RADIUS),
-      tetra: buildTetra(count),
-      cube: buildCube(count, CUBE_HALF_EDGE),
+      globe: { points: buildGlobe(count, GLOBE_RADIUS) },
+      tetra: { points: buildTetra(count), bounds: SHAPE_VERTICES.tetra },
+      cube: { points: buildCube(count, CUBE_HALF_EDGE), bounds: SHAPE_VERTICES.cube },
+      ...buildFeaturedShapes(count),
     }
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const frame = new Float32Array(count * 4)
@@ -140,6 +159,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     let camX = 0
     let camY = 0
     let angle = 0
+    let featuredAngle = 0
     let raf = 0
     let lastTime = 0
     let introPending = true
@@ -151,11 +171,14 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     }
 
     function startTransition(next, intro = false) {
+      const spiral = next === 'globe' || next === 'galaxy' || mode === 'galaxy'
       mode = next
+      featuredAngle = 0
       origin.set(frame)
       transition = motion.matches ? null : {
         start: performance.now(),
         duration: intro ? 1740 : 1050,
+        spiral,
       }
       updateCue()
       queue()
@@ -240,16 +263,20 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       if (!motion.matches) {
         camX += (mouseX * 0.04 - camX) * 0.05 * delta
         camY += (mouseY * 0.02 - camY) * 0.05 * delta
-        if (shape) angle += 0.006 * delta
+        if (shape) {
+          angle += 0.006 * delta
+          featuredAngle += 0.006 * delta
+        }
       }
-      const cosY = Math.cos(angle)
-      const sinY = Math.sin(angle)
       const scale = Math.min(width, height, 1000)
+      const [yaw, roll] = shape?.pose?.(featuredAngle) ?? [angle, 0]
+      const projection = projectionFor(yaw, roll, scale)
+      const { xx, xy, xz, yx, yy, yz, zx, zy, zz } = projection
       const cx = width / 2
       const cy = height / 2
       let shapeX = cx, shapeY = shapeCenterY, zoom = 1
       if (shape) {
-        const [left, top, right, bottom] = projectedBounds(mode, scale, cosY, sinY)
+        const [left, top, right, bottom] = projectedBounds(shape.bounds, scale, projection)
         const projectedWidth = right - left
         const projectedHeight = bottom - top
         zoom = shapeSize / Math.max(projectedWidth, projectedHeight)
@@ -264,14 +291,13 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
         const p = particles[i]
         let x, y, radius, alpha
         if (shape) {
-          const { x: gx, y: gy, z: gz } = shape[i]
-          const depth = (-gx * sinY + gz * cosY) * scale
-          const viewDepth = gy * scale * TILT_SIN + depth * TILT_COS
+          const { x: gx, y: gy, z: gz, size = 1, opacity = 0.9 } = shape.points[i]
+          const viewDepth = gx * zx + gy * zy + gz * zz
           const depthScale = CAMERA_DISTANCE / (CAMERA_DISTANCE + viewDepth)
-          x = shapeX + (gx * cosY + gz * sinY) * scale * depthScale * zoom
-          y = shapeY + (gy * scale * TILT_COS - depth * TILT_SIN) * depthScale * zoom
-          radius = Math.max(0.1, p.radius * depthScale * 0.5)
-          alpha = globe ? 0.60 - viewDepth / scale * 0.86 : 0.9
+          x = shapeX + (gx * xx + gy * xy + gz * xz) * depthScale * zoom
+          y = shapeY + (gx * yx + gy * yy + gz * yz) * depthScale * zoom
+          radius = Math.max(0.1, p.radius * depthScale * 0.5 * size)
+          alpha = globe ? 0.60 - viewDepth / scale * 0.86 : opacity
         } else {
           if (!motion.matches) p.z -= 0.15 * delta
           if (p.z < 18) p.z = 900
@@ -288,7 +314,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
           const blend = easeInOut(travel)
           const dx = origin[offset] - x
           const dy = origin[offset + 1] - y
-          const swirl = globe ? travel * (1 - travel) * p.turn * 0.62 : 0
+          const swirl = transition.spiral ? travel * (1 - travel) * p.turn * 0.62 : 0
           x += dx * (1 - blend) - dy * swirl
           y += dy * (1 - blend) + dx * swirl
           radius += (origin[offset + 2] - radius) * (1 - blend)
