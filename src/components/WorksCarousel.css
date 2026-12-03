@@ -16,11 +16,8 @@
 
 .works-deck[data-curved="true"] .work-card-face { border-color: transparent; background: transparent; transform: none; }
 .works-deck[data-curved="true"] .work-card-face > img { opacity: 0; }
-.works-deck[data-curved="true"] :is(.work-card-aura, .work-card-light, .work-card-shade, .work-card-placeholder) { display: none; }
-.works-deck[data-curved="true"] .work-card-preview-shade {
-  clip-path: polygon(0 2.5%, 16% 1.2%, 35% .3%, 50% 0, 65% .3%, 84% 1.2%, 100% 2.5%,
-    100% 97.5%, 84% 98.8%, 65% 99.7%, 50% 100%, 35% 99.7%, 16% 98.8%, 0 97.5%);
-}
+.works-deck[data-curved="true"] :is(.work-card-aura, .work-card-light, .work-card-shade,
+  .work-card-preview-shade, .work-card-placeholder) { display: none; }
 
 .work-card {
   position: absolute;
@@ -133,15 +130,15 @@
   filter: drop-shadow(0 8px 16px #0009);
 }
 
-.works-scene[data-moving="false"] .works-deck[data-curved="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-face {
+.works-scene[data-moving="false"] .works-deck[data-curved="false"] .work-card[data-preview="true"] .work-card-face {
   transform: scale(1.04);
 }
-.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-aura,
-.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-preview-shade {
+.works-scene[data-moving="false"] .work-card[data-preview="true"] .work-card-aura,
+.works-scene[data-moving="false"] .work-card[data-preview="true"] .work-card-preview-shade {
   opacity: 1;
 }
-.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-mockup {
+.works-scene[data-moving="false"] .work-card[data-preview="true"] .work-card-mockup {
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
-.works-scene[data-moving="false"] .work-card--desktop[data-active="true"]:is(:hover, :focus-within) .work-card-mockup { transition-delay: .2s; }
+.works-scene[data-moving="false"] .work-card--desktop[data-preview="true"] .work-card-mockup { transition-delay: .2s; }

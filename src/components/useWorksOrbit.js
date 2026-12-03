@@ -4,6 +4,7 @@ import createCurvedWorksRenderer from './createCurvedWorksRenderer'
 const INTRO_MS = 820
 const INTRO_POSITION = -0.84
 const WHEEL_IDLE_MS = 145
+const PREVIEW_FADE_MS = 285
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
@@ -30,6 +31,8 @@ export default function useWorksOrbit({
     perspective: 0, cardWidth: 0, mobile,
     moving: false, entered: false, reduced: false,
     tween: null, drag: null, wheel: null,
+    previewIndex: null, previewFade: null,
+    previewLevels: new Float32Array(count),
     poses: works.map(() => ({})),
   })
 
@@ -58,10 +61,10 @@ export default function useWorksOrbit({
     callbacks.current.onMotionChange?.(moving)
   }
 
-  function paint() {
-    const { position, width, height, tween, poses } = state
-    const radius = width * (state.mobile ? 0.79 : 0.995)
-    const rise = height * (state.mobile ? 0.105 : 0.19)
+  function paint(now = performance.now()) {
+    const { position, width, height, tween, poses, mobile, previewFade, previewIndex, previewLevels } = state
+    const fade = previewFade && (state.reduced ? 1 : clamp((now - previewFade.start) / PREVIEW_FADE_MS, 0, 1))
+    const previewProgress = previewFade ? easeOut(fade) : 1
     const angleStep = 2 * Math.PI / count
     const active = tween?.intro ? 0 : wrap(Math.round(position), count)
     if (active !== state.active) {
@@ -74,10 +77,16 @@ export default function useWorksOrbit({
       const offset = wrap(index - position + count / 2, count) - count / 2
       const distance = Math.abs(offset)
       const angle = offset * angleStep
-      const x = Math.sin(angle) * radius
-      const y = Math.sin(angle) * rise
-      const z = (Math.cos(angle) - 1) * radius
-      const yaw = -angle * 180 / Math.PI
+      // Blend the higher left and slightly lower right poses through the center.
+      const side = clamp((offset + 1) / 2, 0, 1)
+      const right = side * side * (3 - 2 * side)
+      const lateralRadius = width * (mobile ? 0.79 : 0.995 + right * 0.04)
+      const depthRadius = width * (mobile ? 1.09 : 1.63 - right * 0.14)
+      const elevation = height * (mobile ? 0.105 : 0.19 + right * 0.03)
+      const x = Math.sin(angle) * lateralRadius
+      const y = Math.sin(angle) * elevation
+      const z = (Math.cos(angle) - 1) * depthRadius
+      const yaw = angle * 180 / Math.PI * (mobile ? 1 : 1 - right * (7 / 45))
       const introOpacity = tween?.intro
         ? index === 0 ? 0.6 + tween.progress * 0.4 : clamp((tween.progress - 0.42) / 0.46, 0, 1)
         : 1
@@ -85,7 +94,10 @@ export default function useWorksOrbit({
       const opacity = introOpacity * edgeOpacity * (1 - Math.min(distance, 1) * 0.09)
       const visible = opacity > 0.01
       const shade = Math.min(distance * 0.11, 0.21)
-      Object.assign(poses[index], { x, y, z, yaw, opacity, shade, visible })
+      const targetPreview = previewIndex === index ? 1 : 0
+      const preview = previewFade ? previewFade.from[index] + (targetPreview - previewFade.from[index]) * previewProgress : targetPreview
+      previewLevels[index] = preview
+      Object.assign(poses[index], { x, y, z, yaw, opacity, shade, preview, visible })
       card.style.visibility = visible ? 'visible' : 'hidden'
       if (!visible) return
       card.style.transform = 'translate3d(calc(-50% + ' + x.toFixed(2) + 'px), calc(-50% + ' + y.toFixed(2) + 'px), ' + z.toFixed(2) + 'px) rotateY(' + yaw.toFixed(2) + 'deg)'
@@ -94,6 +106,17 @@ export default function useWorksOrbit({
       card.style.setProperty('--work-shade', shade.toFixed(3))
     })
     renderer.current?.draw(poses)
+    if (previewFade) {
+      if (fade < 1) schedule()
+      else state.previewFade = null
+    }
+  }
+
+  function previewPanel(index) {
+    if (state.previewIndex === index) return
+    state.previewIndex = index
+    state.previewFade = { from: state.previewLevels.slice(), start: performance.now() }
+    if (state.entered) schedule()
   }
 
   function schedule() {
@@ -143,7 +166,7 @@ export default function useWorksOrbit({
       state.position = tween.from + (tween.target - tween.from) * easeOut(progress)
     }
 
-    paint()
+    paint(now)
     if (state.wheel || state.tween) schedule()
   }
 
@@ -277,5 +300,5 @@ export default function useWorksOrbit({
     return true
   }
 
-  return { cardRefs, enter, step, beginDrag, drag, endDrag, cancelDrag, wheel }
+  return { cardRefs, enter, step, beginDrag, drag, endDrag, cancelDrag, wheel, previewPanel }
 }

@@ -39,9 +39,9 @@ function LHXCenter({ mobile }) {
   )
 }
 
-function WorkPanel({ work, setCard, active, onOpen, mobile, preview, onPreview, ready, nearby }) {
+function WorkPanel({ work, setCard, active, onOpen, mobile, preview, onPreview, ready, nearby, setHovered, setFocused }) {
   const previewWidth = work.mockupWidth ?? (work.id === 3 ? '88%' : [5, 6].includes(work.id) ? '38%' : '55%')
-  const showPreview = mobile && active && preview
+  const showPreview = active && preview
   const openDetails = () => { if (active && ready) onOpen(work) }
   return (
     <div ref={setCard} className={mobile ? 'work-card work-card--mobile' : 'work-card work-card--desktop'}
@@ -49,6 +49,12 @@ function WorkPanel({ work, setCard, active, onOpen, mobile, preview, onPreview, 
       style={{ '--work-preview-width': previewWidth, '--work-card-bg': work.bg }}>
       <div className="work-card-aura" aria-hidden="true" />
       <div className="work-card-face"
+        onMouseEnter={mobile ? undefined : () => setHovered(work.id)}
+        onMouseLeave={mobile ? undefined : () => setHovered(id => id === work.id ? null : id)}
+        onFocus={mobile ? undefined : event => {
+          if (event.currentTarget.matches(':focus-visible')) setFocused(work.id)
+        }}
+        onBlur={mobile ? undefined : () => setFocused(id => id === work.id ? null : id)}
         role={!mobile && active ? 'button' : undefined}
         tabIndex={!mobile && active && ready ? 0 : undefined}
         aria-label={!mobile && active ? work.title + ' · 查看详情' : undefined}
@@ -82,6 +88,8 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
   const [selected, setSelected] = useState(null)
   const [phase, setPhase] = useState(0)
   const [preview, setPreview] = useState(false)
+  const [hovered, setHovered] = useState(null)
+  const [focused, setFocused] = useState(null)
   const [moving, setMoving] = useState(false)
   const [logoRetreat, setLogoRetreat] = useState(false)
   const [curved, setCurved] = useState(false)
@@ -92,13 +100,14 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
   const pointerStart = useRef(null)
   const ignoreClickUntil = useRef(0)
   const work = works[activeIdx]
+  const showPreview = phase === 2 && !moving && !selected && (mobile ? preview : hovered === work.id || focused === work.id)
 
   const onIndexChange = useCallback(index => {
     setActiveIdx(index)
     setPreview(false)
   }, [])
   const onIntroEnd = useCallback(() => setLogoRetreat(false), [])
-  const { cardRefs, enter, step, beginDrag, drag, endDrag, cancelDrag, wheel } = useWorksOrbit({
+  const { cardRefs, enter, step, beginDrag, drag, endDrag, cancelDrag, wheel, previewPanel } = useWorksOrbit({
     works, mobile, enabled: phase >= 2, warmUp: phase >= 1, deckRef, canvasRef,
     onIndexChange, onMotionChange: setMoving, onIntroEnd, onRendererReady: setCurved,
   })
@@ -112,6 +121,10 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
   useLayoutEffect(() => {
     if (phase === 2) enter()
   }, [phase, enter])
+
+  useLayoutEffect(() => {
+    previewPanel(showPreview ? activeIdx : null)
+  }, [activeIdx, previewPanel, showPreview])
 
   const move = (direction) => {
     if (logoRetreat || selected) return
@@ -438,7 +451,8 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
             <WorkPanel key={item.id} work={item}
               setCard={element => { cardRefs.current[index] = element }}
               active={index === activeIdx} nearby={Math.min(Math.abs(index - activeIdx), N - Math.abs(index - activeIdx)) <= 1}
-              onOpen={setSelected} mobile={mobile} preview={preview} ready={phase >= 2 && !moving}
+              onOpen={setSelected} mobile={mobile} preview={showPreview} ready={phase >= 2 && !moving}
+              setHovered={setHovered} setFocused={setFocused}
               onPreview={() => setPreview(value => !value)} />
           ))}
         </div>

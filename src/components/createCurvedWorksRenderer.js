@@ -56,6 +56,7 @@ const fragmentShader = `
   uniform vec3 baseColor;
   uniform float panelOpacity;
   uniform float shade;
+  uniform float previewShade;
   varying vec2 vPanelUv;
 
   void main() {
@@ -78,6 +79,9 @@ const fragmentShader = `
     color *= (1.0 - shade) * (1.0 - flank * 0.24 - bottom * 0.07);
     float border = smoothstep(-1.55, -0.35, edge);
     color = mix(color, vec3(0.49, 0.58, 0.69), border * 0.58);
+    // Darken the same curved fragments, including the rim, so the mask shares the cover silhouette.
+    float previewVignette = smoothstep(0.14, 0.68, length(vPanelUv - 0.5));
+    color *= 1.0 - previewShade * (0.71 + 0.12 * previewVignette + 0.09 * bottom);
     gl_FragColor = vec4(color, coverage * panelOpacity);
     #include <colorspace_fragment>
   }
@@ -117,6 +121,7 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
         baseColor: { value: new Color(work.bg || '#10131a') },
         panelOpacity: { value: 1 },
         shade: { value: 0 },
+        previewShade: { value: 0 },
       },
       vertexShader,
       fragmentShader,
@@ -140,6 +145,7 @@ export default function createCurvedWorksRenderer(canvas, works, onReady) {
       panel.rotation.y = MathUtils.degToRad(pose.yaw)
       panel.material.uniforms.panelOpacity.value = pose.opacity
       panel.material.uniforms.shade.value = pose.shade
+      panel.material.uniforms.previewShade.value = pose.preview
     })
     renderer.render(scene, camera)
   }
