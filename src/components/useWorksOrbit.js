@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import createCurvedWorksRenderer from './createCurvedWorksRenderer'
 
 const INTRO_MS = 820
 const INTRO_POSITION = -0.84
@@ -17,14 +18,19 @@ function easeOut(progress) {
 }
 
 export default function useWorksOrbit({
-  count, enabled, sceneRef, onIndexChange, onMotionChange, onIntroEnd,
+  works, mobile, enabled, warmUp, deckRef, canvasRef,
+  onIndexChange, onMotionChange, onIntroEnd, onRendererReady,
 }) {
+  const count = works.length
   const cardRefs = useRef([])
+  const renderer = useRef(null)
   const callbacks = useRef({ onIndexChange, onMotionChange, onIntroEnd })
   const model = useRef({
-    position: 0, width: 0, active: 0, frame: 0,
+    position: 0, width: 0, height: 0, active: 0, frame: 0,
+    perspective: 0, cardWidth: 0, mobile,
     moving: false, entered: false, reduced: false,
     tween: null, drag: null, wheel: null,
+    poses: works.map(() => ({})),
   })
 
   useLayoutEffect(() => {
@@ -33,6 +39,19 @@ export default function useWorksOrbit({
 
   const state = model.current
 
+  function measure() {
+    const deck = deckRef.current
+    const first = cardRefs.current[0]
+    if (!deck || !first) return
+    const width = deck.clientWidth
+    const height = deck.clientHeight
+    const perspective = parseFloat(getComputedStyle(deck).perspective)
+    const cardWidth = first.offsetWidth
+    if (!width || !height || !perspective || !cardWidth) return
+    Object.assign(state, { width, height, perspective, cardWidth })
+    renderer.current?.resize({ width, height, perspective, cardWidth })
+  }
+
   function setMoving(moving) {
     if (state.moving === moving) return
     state.moving = moving
@@ -40,8 +59,9 @@ export default function useWorksOrbit({
   }
 
   function paint() {
-    const { position, width, tween } = state
-    const radius = width * (width <= 820 ? 0.79 : 0.94)
+    const { position, width, height, tween, poses } = state
+    const radius = width * (state.mobile ? 0.79 : 0.995)
+    const rise = height * (state.mobile ? 0.105 : 0.19)
     const angleStep = 2 * Math.PI / count
     const active = tween?.intro ? 0 : wrap(Math.round(position), count)
     if (active !== state.active) {
@@ -55,6 +75,7 @@ export default function useWorksOrbit({
       const distance = Math.abs(offset)
       const angle = offset * angleStep
       const x = Math.sin(angle) * radius
+      const y = Math.sin(angle) * rise
       const z = (Math.cos(angle) - 1) * radius
       const yaw = -angle * 180 / Math.PI
       const introOpacity = tween?.intro
@@ -63,13 +84,16 @@ export default function useWorksOrbit({
       const edgeOpacity = 1 - clamp((distance - 1.25) / 0.88, 0, 1)
       const opacity = introOpacity * edgeOpacity * (1 - Math.min(distance, 1) * 0.09)
       const visible = opacity > 0.01
+      const shade = Math.min(distance * 0.11, 0.21)
+      Object.assign(poses[index], { x, y, z, yaw, opacity, shade, visible })
       card.style.visibility = visible ? 'visible' : 'hidden'
       if (!visible) return
-      card.style.transform = 'translate3d(calc(-50% + ' + x.toFixed(2) + 'px), -50%, ' + z.toFixed(2) + 'px) rotateY(' + yaw.toFixed(2) + 'deg)'
+      card.style.transform = 'translate3d(calc(-50% + ' + x.toFixed(2) + 'px), calc(-50% + ' + y.toFixed(2) + 'px), ' + z.toFixed(2) + 'px) rotateY(' + yaw.toFixed(2) + 'deg)'
       card.style.opacity = opacity.toFixed(3)
       card.style.zIndex = String(100 - Math.round(distance * 20))
-      card.style.setProperty('--work-shade', Math.min(distance * 0.14, 0.25).toFixed(3))
+      card.style.setProperty('--work-shade', shade.toFixed(3))
     })
+    renderer.current?.draw(poses)
   }
 
   function schedule() {
@@ -124,17 +148,17 @@ export default function useWorksOrbit({
   }
 
   useEffect(() => {
-    const scene = sceneRef.current
-    if (!scene) return
+    const deck = deckRef.current
+    if (!deck) return
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
     const syncPreference = () => { state.reduced = motionPreference.matches }
-    const observer = new ResizeObserver(([entry]) => {
-      state.width = entry.contentRect.width
+    const observer = new ResizeObserver(() => {
+      measure()
       if (state.entered) schedule()
     })
-    state.width = scene.clientWidth
+    measure()
     syncPreference()
-    observer.observe(scene)
+    observer.observe(deck)
     motionPreference.addEventListener('change', syncPreference)
     return () => {
       observer.disconnect()
@@ -142,12 +166,36 @@ export default function useWorksOrbit({
       cancelAnimationFrame(state.frame)
       state.frame = 0
     }
-  }, [count, sceneRef])
+  }, [deckRef])
+
+  useLayoutEffect(() => {
+    state.mobile = mobile
+    measure()
+    if (state.entered) schedule()
+  }, [mobile])
+
+  useEffect(() => {
+    if (!warmUp || !canvasRef.current) return
+    let instance
+    try {
+      instance = createCurvedWorksRenderer(canvasRef.current, works, onRendererReady)
+      renderer.current = instance
+      measure()
+      if (state.entered) schedule()
+    } catch {
+      renderer.current = null
+      onRendererReady(false)
+    }
+    return () => {
+      instance?.dispose()
+      renderer.current = null
+    }
+  }, [canvasRef, onRendererReady, warmUp, works])
 
   function enter() {
     if (state.entered) return
     state.entered = true
-    state.width = sceneRef.current?.clientWidth || state.width
+    measure()
     state.position = INTRO_POSITION
     settle(0, true)
     paint()
@@ -180,9 +228,11 @@ export default function useWorksOrbit({
     const now = performance.now()
     const pixelsPerCard = clamp(state.width * 0.47, 150, 540)
     const elapsed = Math.max(8, now - gesture.lastTime)
-    gesture.velocity = (gesture.lastX - clientX) / pixelsPerCard / elapsed
-    gesture.lastX = clientX
-    gesture.lastTime = now
+    if (gesture.lastX !== clientX) {
+      gesture.velocity = (gesture.lastX - clientX) / pixelsPerCard / elapsed
+      gesture.lastX = clientX
+      gesture.lastTime = now
+    }
     state.position = gesture.origin + (gesture.startX - clientX) / pixelsPerCard
     schedule()
     return true

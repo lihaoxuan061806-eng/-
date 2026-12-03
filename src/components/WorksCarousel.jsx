@@ -45,9 +45,10 @@ function WorkPanel({ work, setCard, active, onOpen, mobile, preview, onPreview, 
   const openDetails = () => { if (active && ready) onOpen(work) }
   return (
     <div ref={setCard} className={mobile ? 'work-card work-card--mobile' : 'work-card work-card--desktop'}
-      data-active={active} data-preview={showPreview} style={{ '--work-preview-width': previewWidth }}>
+      data-active={active} data-preview={showPreview}
+      style={{ '--work-preview-width': previewWidth, '--work-card-bg': work.bg }}>
       <div className="work-card-aura" aria-hidden="true" />
-      <div className="work-card-face" style={{ backgroundColor: work.bg }}
+      <div className="work-card-face"
         role={!mobile && active ? 'button' : undefined}
         tabIndex={!mobile && active && ready ? 0 : undefined}
         aria-label={!mobile && active ? work.title + ' · 查看详情' : undefined}
@@ -83,7 +84,10 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
   const [preview, setPreview] = useState(false)
   const [moving, setMoving] = useState(false)
   const [logoRetreat, setLogoRetreat] = useState(false)
+  const [curved, setCurved] = useState(false)
   const sceneRef = useRef(null)
+  const deckRef = useRef(null)
+  const canvasRef = useRef(null)
   const lhxCanvasRef = useRef()
   const pointerStart = useRef(null)
   const ignoreClickUntil = useRef(0)
@@ -95,7 +99,8 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
   }, [])
   const onIntroEnd = useCallback(() => setLogoRetreat(false), [])
   const { cardRefs, enter, step, beginDrag, drag, endDrag, cancelDrag, wheel } = useWorksOrbit({
-    count: N, enabled: phase >= 2, sceneRef, onIndexChange, onMotionChange: setMoving, onIntroEnd,
+    works, mobile, enabled: phase >= 2, warmUp: phase >= 1, deckRef, canvasRef,
+    onIndexChange, onMotionChange: setMoving, onIntroEnd, onRendererReady: setCurved,
   })
 
   const advancePhase = useCallback((next) => {
@@ -426,7 +431,8 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
         </div>
       )}
 
-      <div className="works-deck" aria-hidden={phase < 2}>
+      <div ref={deckRef} className="works-deck" data-curved={curved} aria-hidden={phase < 2}>
+        <canvas ref={canvasRef} className="works-curve-canvas" aria-hidden="true" />
         <div className="works-orbit-track">
           {works.map((item, index) => (
             <WorkPanel key={item.id} work={item}

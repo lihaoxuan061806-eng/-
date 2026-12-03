@@ -4,13 +4,23 @@
   display: grid;
   place-items: center;
   perspective: clamp(700px, 95vw, 1850px);
-  perspective-origin: 50% 48%;
+  perspective-origin: 50% 50%;
   user-select: none;
   touch-action: pan-y pinch-zoom;
 }
 
 .works-deck[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
 .works-orbit-track { position: relative; width: 0; height: 0; transform-style: preserve-3d; }
+.works-curve-canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.works-deck[data-curved="true"] .works-curve-canvas { opacity: 1; }
+
+.works-deck[data-curved="true"] .work-card-face { border-color: transparent; background: transparent; transform: none; }
+.works-deck[data-curved="true"] .work-card-face > img { opacity: 0; }
+.works-deck[data-curved="true"] :is(.work-card-aura, .work-card-light, .work-card-shade, .work-card-placeholder) { display: none; }
+.works-deck[data-curved="true"] .work-card-preview-shade {
+  clip-path: polygon(0 2.5%, 16% 1.2%, 35% .3%, 50% 0, 65% .3%, 84% 1.2%, 100% 2.5%,
+    100% 97.5%, 84% 98.8%, 65% 99.7%, 50% 100%, 35% 99.7%, 16% 98.8%, 0 97.5%);
+}
 
 .work-card {
   position: absolute;
@@ -64,10 +74,11 @@
   overflow: hidden;
   border: 1px solid #ffffff3d;
   border-radius: 14px;
+  background-color: var(--work-card-bg);
   transition: transform .4s cubic-bezier(.16,1,.3,1);
 }
 
-.work-card[data-active="true"] .work-card-face { border-color: #ffffffa3; }
+.works-deck[data-curved="false"] .work-card[data-active="true"] .work-card-face { border-color: #ffffffa3; }
 
 .work-card-face > img {
   display: block;
@@ -122,7 +133,7 @@
   filter: drop-shadow(0 8px 16px #0009);
 }
 
-.works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-face {
+.works-scene[data-moving="false"] .works-deck[data-curved="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-face {
   transform: scale(1.04);
 }
 .works-scene[data-moving="false"] .work-card:is([data-preview="true"], .work-card--desktop[data-active="true"]:is(:hover, :focus-within)) .work-card-aura,
