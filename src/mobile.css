@@ -169,7 +169,6 @@
   background: #141414;
 }
 .about-project-thumbnail img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.about-project-thumbnail[data-portrait="true"] img { object-fit: contain; padding: 2px; }
 .about-project-title { color: #fff; font-size: .75rem; font-weight: 600; letter-spacing: .06em; }
 .about-project-description { margin-top: .2rem; color: #b3b3b3; font-size: .66rem; line-height: 1.5; }
 .about-philosophy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3rem; }
@@ -186,7 +185,25 @@
   flex-wrap: wrap;
 }
 .contact-channel { text-align: center; cursor: default; }
-.contact-availability { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; }
+.contact-info { padding: 0 8vw clamp(2.5rem, 6vw, 5rem); }
+.contact-availability-label { margin-bottom: 1.5rem; color: #999; }
+.contact-availability {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 2.5vw, 2rem) clamp(1.5rem, 5vw, 5rem);
+}
+.contact-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .6rem 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #ffffff12;
+  color: #a6a6a6;
+  font-size: .75rem;
+}
+.contact-footer .meta { color: #999; }
 .contact-matrix { display: block; width: 100%; height: 220px; }
 .works-viewport { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #000; }
 .works-deck { inset: 0; }
@@ -439,7 +456,7 @@
   .about-facts dt, .about-facts dd { font-size: .85rem; }
   .about-bio { font-size: .85rem !important; }
   .about-summary { background: #0d0d0d; }
-  .philosophy-card p, .availability-card p { font-size: .84rem !important; }
+  .philosophy-card p { font-size: .84rem !important; }
   .about-section {
     margin-bottom: 2.6rem !important;
     padding: 2rem max(var(--mobile-gutter), calc((100% - 38rem) / 2)) 0 !important;
@@ -461,7 +478,7 @@
     bottom: 1rem !important;
     color: #d1d1d1 !important;
   }
-  .contact-info { padding: 1rem max(var(--mobile-gutter), calc((100% - 38rem) / 2)) 2.5rem !important; }
+  .contact-info { padding: 1rem max(var(--mobile-gutter), calc((100% - 38rem) / 2)) 2.5rem; }
   .contact-section { margin-bottom: 2.5rem !important; padding-top: 1.7rem !important; }
   .contact-matrix { height: clamp(6.5rem, 27vw, 10rem); margin-bottom: .45rem; }
   .contact-matrix-trigger {

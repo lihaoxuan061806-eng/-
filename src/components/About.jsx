@@ -23,9 +23,8 @@ const philosophyItems = [
 const featuredProjects = [
   {
     label: 'GlobeTrekker',
-    sub: '2026 · 旅行 APP · 首页',
-    thumb: '/about-globetrekker-home.webp',
-    portrait: true,
+    sub: '2026 · 旅行 APP · UI 设计',
+    thumb: works.find(work => work.id === 1).img,
   },
   ...[6, 5].map(id => {
     const { title, year, img, tags } = works.find(work => work.id === id)
@@ -106,9 +105,9 @@ export default function About() {
             专注于品牌视觉、APP UI与IP形象设计，致力于将用户体验与美学价值融为一体。
           </p>
           <ul className="about-projects">
-            {featuredProjects.map(({ label, sub, thumb, portrait }) => (
+            {featuredProjects.map(({ label, sub, thumb }) => (
               <li key={label}>
-                <div className="about-project-thumbnail" data-portrait={portrait}>
+                <div className="about-project-thumbnail">
                   <img src={thumb} alt="" decoding="async" />
                 </div>
                 <div>

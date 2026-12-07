@@ -334,7 +334,7 @@ export default function Contact({ mobile = false }) {
         </div>
 
         <div ref={r5} className="contact-section" style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '3rem', marginBottom: '4rem' }}>
-          <p className="meta" style={{ marginBottom: '2rem' }}>Availability</p>
+          <p className="meta contact-availability-label">Availability</p>
           <div className="contact-availability">
             {[
               { title: '接受项目类型', desc: 'APP UI设计 · 品牌视觉 · 活动宣传 · IP形象设计' },
@@ -343,15 +343,15 @@ export default function Contact({ mobile = false }) {
               { title: '当前状态', desc: '开放接单中 · 欢迎洽谈合作' },
             ].map(({ title, desc }) => (
               <div key={title} className="availability-card">
-                <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1rem', fontWeight: 700, marginBottom: '0.6rem' }}>{title}</h3>
-                <p style={{ fontSize: '0.7rem', color: 'var(--gray)', lineHeight: 2 }}>{desc}</p>
+                <h3>{title}</h3>
+                <p>{desc}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div ref={r6} style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: '2rem', display: 'flex', justifyContent: 'space-between' }}>
-          <p style={{ fontSize: '0.75rem', color: 'var(--gray)' }}>李皓轩 · UI & Brand Designer</p>
+        <div ref={r6} className="contact-footer">
+          <p>李皓轩 · UI &amp; Brand Designer</p>
           <p className="meta">武汉 · 2026</p>
         </div>
       </div>
