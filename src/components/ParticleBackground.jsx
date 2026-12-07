@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { buildFeaturedShapes } from './heroParticleShapes'
+import { buildGlobeRing, drawGlobeRing, nearGlobeRing } from './globeParticleRing'
 
 const R = Math.PI * (1 + Math.sqrt(5))
 const GLOBE_RADIUS = 0.32
@@ -141,6 +142,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       cube: { points: buildCube(count, CUBE_HALF_EDGE), bounds: SHAPE_VERTICES.cube },
       ...buildFeaturedShapes(count),
     }
+    const ring = buildGlobeRing(mobile ? 1550 : 3000)
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const frame = new Float32Array(count * 4)
     const origin = new Float32Array(frame.length)
@@ -160,6 +162,8 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
     let camY = 0
     let angle = 0
     let featuredAngle = 0
+    let ringAngle = 0
+    let ringOpacity = 0
     let raf = 0
     let lastTime = 0
     let introPending = true
@@ -205,10 +209,13 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
 
     function nearShape(x, y) {
       if (transition || !shapes[mode]) return false
-      const dy = Math.abs(y + height / 2 - shapeCenterY)
-      if (mode === 'globe') return x * x + dy * dy <= (shapeSize / 2 + hoverPadding) ** 2
+      const dy = y + height / 2 - shapeCenterY
+      if (mode === 'globe') {
+        const radius = shapeSize / 2
+        return x * x + dy * dy <= (radius + hoverPadding) ** 2 || nearGlobeRing(x, dy, radius, hoverPadding)
+      }
       const outsideX = Math.max(0, Math.abs(x) - halfShapeWidth)
-      const outsideY = Math.max(0, dy - halfShapeHeight)
+      const outsideY = Math.max(0, Math.abs(dy) - halfShapeHeight)
       return outsideX * outsideX + outsideY * outsideY <= hoverPadding ** 2
     }
 
@@ -267,6 +274,7 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
           angle += 0.006 * delta
           featuredAngle += 0.006 * delta
         }
+        if (globe || ringOpacity > 0.015) ringAngle += 0.0024 * delta
       }
       const scale = Math.min(width, height, 1000)
       const [yaw, roll] = shape?.pose?.(featuredAngle) ?? [angle, 0]
@@ -297,7 +305,11 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
           x = shapeX + (gx * xx + gy * xy + gz * xz) * depthScale * zoom
           y = shapeY + (gx * yx + gy * yy + gz * yz) * depthScale * zoom
           radius = Math.max(0.1, p.radius * depthScale * 0.5 * size)
-          alpha = globe ? 0.60 - viewDepth / scale * 0.86 : opacity
+          if (globe) {
+            const edge = Math.min(1, Math.hypot(x - cx, y - shapeCenterY) / (shapeSize / 2))
+            const lit = 0.65 - 0.35 * (x - cx + y - shapeCenterY) / shapeSize
+            alpha = Math.min(1, 0.42 - viewDepth / scale * 0.73 + edge ** 10 * lit)
+          } else alpha = opacity
         } else {
           if (!motion.matches) p.z -= 0.15 * delta
           if (p.z < 18) p.z = 900
@@ -339,6 +351,10 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
         }
       }
 
+      const ringTarget = globe ? easeInOut(Math.max(0, (progress - 0.48) / 0.52)) : 0
+      ringOpacity = motion.matches ? ringTarget : ringOpacity + (ringTarget - ringOpacity) * Math.min(1, delta * 0.23)
+      drawGlobeRing(ctx, ring, cx, shapeCenterY, shapeSize / 2, ringAngle, ringOpacity)
+
       if (progress === 1) {
         transition = null
         updateCue()
@@ -358,8 +374,9 @@ export default function ParticleBackground({ loaded = false, mobile = false }) {
       }
       width = nextWidth
       height = nextHeight
-      shapeSize = Math.min(width, height) * 0.54
-      shapeCenterY = height * 0.46
+      const compact = mobile ? 0 : Math.max(0, Math.min(1, (900 - height) / 220))
+      shapeSize = Math.min(width * (mobile ? 0.52 : 0.54), height * (0.52 - compact * 0.035))
+      shapeCenterY = height * (mobile ? 0.39 : 0.435 - compact * 0.031)
       hoverPadding = Math.min(64, shapeSize * 0.14)
       cueWidth = cueLabel.offsetWidth
       resetPointer()

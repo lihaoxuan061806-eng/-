@@ -22,11 +22,12 @@ export default function Hero({ loaded = false, mobile = false }) {
   return (
     <section className="panel hero-panel">
       <ParticleBackground loaded={loaded} mobile={mobile} />
-      <div style={{ width: '100%', position: 'relative', zIndex: 1 }}>
-        <p className="meta hero-meta" ref={metaRef} style={{ opacity: 0 }}>
-          UI Designer · Visual Designer · Portfolio 2026
-        </p>
-        <div style={{ lineHeight: 0.85 }}>
+      <div className="hero-caption">
+        <div className="hero-identity">
+          <p className="hero-meta" ref={metaRef} style={{ opacity: 0 }}>
+            <strong>UI &amp; Visual Designer</strong>
+            <span>Portfolio 2026</span>
+          </p>
           {loaded && <motion.img
             src="/li-haoxuan-logo.png"
             alt="LI HAOXUAN"
@@ -39,10 +40,11 @@ export default function Hero({ loaded = false, mobile = false }) {
             }}
           />}
         </div>
-        <p ref={descRef} className="hero-description" style={{ opacity: 0 }}>
-          武汉理工大学 · UI设计师 · 视觉设计师<br />
-          原创作品 50+ · Figma / Ps / Ai / Ae / C4d / Aigc
-        </p>
+        <div ref={descRef} className="hero-description" style={{ opacity: 0 }}>
+          <p className="hero-school">武汉理工大学</p>
+          <p className="hero-project-count">原创作品 50+</p>
+          <p className="hero-tools">Figma / Ps / Ai / Ae / C4d / AIGC</p>
+        </div>
       </div>
     </section>
   )
