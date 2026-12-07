@@ -2,6 +2,7 @@
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
+import { works } from './workData'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -17,6 +18,19 @@ const philosophyItems = [
   { num: '01', title: '以用户为中心', desc: '设计的本质是解决问题。每一个视觉决策都应服务于用户体验，而非单纯的美学追求。' },
   { num: '02', title: '克制与留白', desc: '好的设计懂得取舍。留白不是空白，而是呼吸感与节奏感的体现，让视觉焦点更加突出。' },
   { num: '03', title: '细节决定品质', desc: '从字间距到色彩层次，每一个微小的细节都在无声地传递品牌的专业度与温度。' },
+]
+
+const featuredProjects = [
+  {
+    label: 'GlobeTrekker',
+    sub: '2026 · 旅行 APP · 首页',
+    thumb: '/about-globetrekker-home.webp',
+    portrait: true,
+  },
+  ...[6, 5].map(id => {
+    const { title, year, img, tags } = works.find(work => work.id === id)
+    return { label: title, sub: [year, ...tags.slice(0, 2)].join(' · '), thumb: img }
+  }),
 ]
 
 // SVG noise filter for film grain
@@ -67,27 +81,22 @@ export default function About() {
 
         {/* LEFT panel: white shape — aspect-ratio safe using px-independent clip */}
         <div ref={r2} className="about-profile">
-          <p className="meta" style={{ color: 'rgba(0,0,0,0.58)', marginBottom: '1.5rem' }}>About Me</p>
-          <h2 style={{
-            fontFamily: 'var(--font-serif)',
-            fontSize: 'clamp(2rem, 4.5vw, 5.5rem)',
-            fontWeight: 900, lineHeight: 0.9, letterSpacing: '-0.03em',
-            color: '#000', marginBottom: '1.5rem',
-          }}>
+          <p className="meta about-profile-kicker">About Me</p>
+          <h2 className="about-profile-name">
             李皓轩<br />
-            <span style={{ fontSize: '0.45em', fontWeight: 400, letterSpacing: '0.08em', color: 'rgba(0,0,0,0.58)' }}>LI HAOXUAN</span>
+            <span>LI HAOXUAN</span>
           </h2>
-          <p style={{ fontSize: '0.65rem', color: 'rgba(0,0,0,0.56)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '2rem' }}>
+          <p className="about-profile-role">
             UI Designer · Visual Designer · Portfolio 2026
           </p>
-          <div className="about-facts" style={{ borderTop: '1px solid rgba(0,0,0,0.16)', paddingTop: '1.5rem' }}>
+          <dl className="about-facts">
             {[['学校','武汉理工大学'],['原创作品','50+'],['出生','2006-06-18']].map(([k,v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                <span style={{ fontSize: '0.58rem', color: 'rgba(0,0,0,0.5)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{k}</span>
-                <span style={{ fontSize: '0.7rem', color: 'rgba(0,0,0,0.86)' }}>{v}</span>
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
 
         {/* RIGHT dark info panel */}
@@ -96,21 +105,19 @@ export default function About() {
           <p className="about-bio" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.75)', lineHeight: 1.9, marginBottom: '2rem' }}>
             专注于品牌视觉、APP UI与IP形象设计，致力于将用户体验与美学价值融为一体。
           </p>
-          {[
-            { label: 'APP DESIGN', sub: '2026 · 页面落地 · UI图标', thumb: '/thumb-app-design.png' },
-            { label: 'BRAND DESIGN', sub: '2025 · 品牌Logo · 延展', thumb: '/thumb-brand-design.png' },
-            { label: 'IP DESIGN', sub: '2025 · 形象设计 · 周边', thumb: '/thumb-ip-design.png' },
-          ].map(({ label, sub, thumb }) => (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '0.8rem 0', borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
-              <div style={{ width: 32, height: 32, borderRadius: '2px', flexShrink: 0, overflow: 'hidden', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <img src={thumb} alt={label} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              </div>
-              <div>
-                <p style={{ fontSize: '0.7rem', letterSpacing: '0.12em', color: '#fff', textTransform: 'uppercase' }}>{label}</p>
-                <p style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.6)', marginTop: '0.2rem' }}>{sub}</p>
-              </div>
-            </div>
-          ))}
+          <ul className="about-projects">
+            {featuredProjects.map(({ label, sub, thumb, portrait }) => (
+              <li key={label}>
+                <div className="about-project-thumbnail" data-portrait={portrait}>
+                  <img src={thumb} alt="" decoding="async" />
+                </div>
+                <div>
+                  <p className="about-project-title">{label}</p>
+                  <p className="about-project-description">{sub}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
