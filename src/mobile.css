@@ -454,15 +454,24 @@
   .work-detail--mobile .work-detail-content > div:first-child { border-radius: 0 !important; }
   .work-detail--mobile .work-detail-content > div:last-child { padding-inline: var(--mobile-gutter); }
   .work-detail-navigation {
-    right: var(--mobile-gutter);
     bottom: calc(.75rem + env(safe-area-inset-bottom));
     left: var(--mobile-gutter);
-    width: auto;
+    width: 9rem;
+    height: 9.15rem;
   }
-  .work-detail-navigation-toggle { width: 9rem; height: 9.15rem; min-height: 0; padding: .65rem; }
+  .work-detail-navigation-toggle { min-height: 0; padding: .65rem; }
   .work-detail-navigation-mark { width: 2.2rem; height: 2.2rem; }
-  .work-detail-navigation-list { max-height: min(48svh, 24rem); gap: .25rem; margin-bottom: .4rem; padding: .35rem; }
-  .work-detail-navigation-item { min-height: 3.25rem; }
+  .work-detail-navigation-list {
+    bottom: calc(.75rem + env(safe-area-inset-bottom) + 10rem);
+    left: var(--mobile-gutter);
+    width: min(22rem, calc(100vw - var(--mobile-gutter) * 2));
+    min-width: 0;
+    max-height: min(48svh, 24rem);
+    gap: .3rem;
+    margin-bottom: .4rem;
+    padding: .35rem;
+  }
+  .work-detail-navigation-item { min-height: 4rem; }
 
   .about-content, .contact-content { width: 100%; min-height: 0; }
   .about-intro {

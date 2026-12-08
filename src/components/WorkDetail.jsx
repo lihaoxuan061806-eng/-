@@ -91,7 +91,18 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
           }
         </div>
 
-      <nav className={`work-detail-navigation${navigationOpen ? ' is-open' : ''}`} aria-label="切换作品">
+        <div ref={tagsRef} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '2rem' }}>
+          {work.tags.map(t => (
+            <span key={t} style={{
+              fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase',
+              padding: '0.3rem 0.7rem', border: '1px solid rgba(255,255,255,0.15)',
+              color: 'rgba(255,255,255,0.5)'
+            }}>{t}</span>
+          ))}
+        </div>
+
+      </div>
+      {createPortal(<nav className={`work-detail-navigation${navigationOpen ? ' is-open' : ''}`} aria-label="切换作品">
         <button className="work-detail-navigation-toggle" type="button"
           aria-expanded={navigationOpen} onClick={() => setNavigationOpen(open => !open)}>
           <span className="work-detail-navigation-mark" aria-hidden="true">W.</span>
@@ -122,19 +133,7 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
             ))}
           </div>
         )}
-      </nav>
-
-        <div ref={tagsRef} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '2rem' }}>
-          {work.tags.map(t => (
-            <span key={t} style={{
-              fontSize: '0.55rem', letterSpacing: '0.12em', textTransform: 'uppercase',
-              padding: '0.3rem 0.7rem', border: '1px solid rgba(255,255,255,0.15)',
-              color: 'rgba(255,255,255,0.5)'
-            }}>{t}</span>
-          ))}
-        </div>
-
-      </div>
+      </nav>, document.body)}
     </div>
   , document.body)
 }
