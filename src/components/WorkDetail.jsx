@@ -1,7 +1,23 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
 import { works } from './workData'
+
+function ProjectCard({ work, className, label, onClick, buttonRef, ...buttonProps }) {
+  return (
+    <button type="button" ref={buttonRef} className={`work-detail-navigation-card ${className}`}
+      aria-label={label} onClick={onClick} {...buttonProps}>
+      <span className="work-detail-navigation-thumb" style={{ background: work.bg }}>
+        {work.img && <img src={work.img} alt="" decoding="async" />}
+      </span>
+      <span className="work-detail-navigation-copy">
+        <span>{work.title}</span>
+        <small>{work.cat}{work.year ? ` · ${work.year}` : ''}</small>
+      </span>
+      <span className="work-detail-navigation-view" aria-hidden="true">查看</span>
+    </button>
+  )
+}
 
 export default function WorkDetail({ work, onClose, onSelect, mobile = false }) {
   const overlayRef = useRef()
@@ -9,7 +25,17 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
   const imgRef = useRef()
   const tagsRef = useRef()
   const closeRef = useRef()
-  const [navigationOpen, setNavigationOpen] = useState(false)
+  const navigationToggleRef = useRef()
+  const navigationListId = useId()
+  const [navigationPinned, setNavigationPinned] = useState(false)
+  const [navigationHovered, setNavigationHovered] = useState(false)
+  const navigationOpen = navigationPinned || navigationHovered
+  const otherWorks = works.filter(item => item.id !== work.id)
+
+  const closeNavigation = () => {
+    setNavigationPinned(false)
+    setNavigationHovered(false)
+  }
   const detailImage = work.detailImg || work.img
   const images = work.detailImages ?? (detailImage ? [{ src: detailImage }] : [])
 
@@ -17,10 +43,8 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
     document.body.style.overflow = 'hidden'
     const previousFocus = document.activeElement
     const root = document.getElementById('root')
-    if (mobile) {
-      root.inert = true
-      closeRef.current.focus({ preventScroll: true })
-    }
+    root.inert = true
+    closeRef.current.focus({ preventScroll: true })
 
     gsap.fromTo(overlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' })
     gsap.fromTo(headerRef.current,
@@ -31,15 +55,10 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
     if (tagsRef.current) {
       gsap.fromTo(Array.from(tagsRef.current.children), { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, delay: 0.6, stagger: 0.07, ease: 'power2.out' })
     }
-    const onKey = (e) => { if (e.key === 'Escape') handleClose() }
-    window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
-      if (mobile) {
-        root.inert = false
-        previousFocus?.focus({ preventScroll: true })
-      }
+      root.inert = false
+      previousFocus?.focus({ preventScroll: true })
     }
   }, [])
 
@@ -49,7 +68,21 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
 
   return createPortal(
     <div ref={overlayRef} role="dialog" aria-modal="true" aria-label={work.title}
-      className={mobile ? 'work-detail--mobile' : undefined} onWheel={e => e.stopPropagation()} style={{
+      className={mobile ? 'work-detail--mobile' : undefined}
+      onWheel={e => e.stopPropagation()}
+      onClick={event => {
+        if (navigationOpen && !event.target.closest('.work-detail-navigation')) closeNavigation()
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        if (!navigationOpen) {
+          handleClose()
+          return
+        }
+        closeNavigation()
+        navigationToggleRef.current.focus({ preventScroll: true })
+      }} style={{
       position: 'fixed', inset: 0, zIndex: 1000, background: '#000', overflowY: 'auto',
     }}>
       <div ref={headerRef} className="work-detail-header" style={{
@@ -102,38 +135,38 @@ export default function WorkDetail({ work, onClose, onSelect, mobile = false }) 
         </div>
 
       </div>
-      {createPortal(<nav className={`work-detail-navigation${navigationOpen ? ' is-open' : ''}`} aria-label="切换作品">
-        <button className="work-detail-navigation-toggle" type="button"
-          aria-expanded={navigationOpen} onClick={() => setNavigationOpen(open => !open)}>
-          <span className="work-detail-navigation-mark" aria-hidden="true">W.</span>
-          <span className="work-detail-navigation-label">切换作品</span>
-          <span className="work-detail-navigation-arrow" aria-hidden="true">{navigationOpen ? '−' : '＋'}</span>
-        </button>
-        {navigationOpen && (
-          <div className="work-detail-navigation-list">
-            {works.map((item, index) => (
-              <article key={item.id}
-                className={`work-detail-navigation-item${item.id === work.id ? ' is-current' : ''}`}
-                aria-current={item.id === work.id ? 'page' : undefined}
-              >
-                <span className="work-detail-navigation-thumb" style={{ background: item.bg }}>
-                  {item.img ? <img src={item.img} alt="" loading="lazy" /> : String(index + 1).padStart(2, '0')}
-                </span>
-                <span className="work-detail-navigation-copy">
-                  <span>{item.title}</span>
-                  <small>{item.cat}{item.year ? ` · ${item.year}` : ''}</small>
-                </span>
-                <button className="work-detail-navigation-view" type="button"
-                  aria-label={`查看${item.title}`}
-                  onClick={() => {
-                    if (item.id !== work.id) onSelect?.(item)
-                    setNavigationOpen(false)
-                  }}>查看</button>
-              </article>
-            ))}
-          </div>
-        )}
-      </nav>, document.body)}
+      <div role="navigation" aria-label="作品目录"
+        className={`work-detail-navigation${navigationOpen ? ' is-open' : ''}`}
+        onPointerEnter={event => {
+          if (event.pointerType === 'mouse') setNavigationHovered(true)
+        }}
+        onPointerLeave={() => setNavigationHovered(false)}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setNavigationPinned(false)
+        }}>
+        <ProjectCard work={work} className="work-detail-navigation-toggle"
+          buttonRef={navigationToggleRef}
+          label={`切换作品，当前作品 ${work.title}`}
+          aria-expanded={navigationOpen}
+          aria-controls={navigationListId}
+          onClick={() => {
+            if (navigationPinned) closeNavigation()
+            else setNavigationPinned(true)
+          }} />
+        <div id={navigationListId} className="work-detail-navigation-list"
+          aria-hidden={!navigationOpen}>
+          {otherWorks.map((item, index) => (
+            <ProjectCard key={item.id} work={item} className="work-detail-navigation-item"
+              style={{ '--card-depth': otherWorks.length - index, '--card-index': index }}
+              tabIndex={navigationOpen ? 0 : -1}
+              label={`查看${item.title}`}
+              onClick={() => {
+                closeNavigation()
+                onSelect?.(item)
+              }} />
+          ))}
+        </div>
+      </div>
     </div>
   , document.body)
 }
