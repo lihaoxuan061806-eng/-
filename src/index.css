@@ -379,6 +379,69 @@ nav ul li a:hover::after { width: 100%; }
 .work-detail-navigation-copy { display: grid; flex: 1; gap: .18rem; min-width: 0; font-size: .76rem; font-weight: 600; }
 .work-detail-navigation-copy small { overflow: hidden; color: #666; font-size: .61rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .work-detail-navigation-current { color: #333; font-size: .6rem; }
+.work-detail-navigation { width: auto; }
+.work-detail-navigation-toggle {
+  display: grid;
+  width: 9rem;
+  height: 9.15rem;
+  min-height: 0;
+  grid-template-columns: 3.55rem 1fr 1.25rem;
+  justify-items: center;
+  gap: .45rem;
+  padding: .75rem;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: .75rem;
+  background: rgba(250,250,248,.96);
+  box-shadow: 0 8px 30px rgba(0,0,0,.16);
+}
+.work-detail-navigation-mark { width: 3.55rem; height: 3.55rem; align-self: center; border-radius: .5rem; font-size: 1.2rem; }
+.work-detail-navigation-label { align-self: center; writing-mode: vertical-rl; font-size: 1rem; font-weight: 700; letter-spacing: .18em; }
+.work-detail-navigation-toggle > span:nth-child(2) { flex: initial; }
+.work-detail-navigation-arrow { align-self: center; color: #555; font-size: 1.7rem; font-weight: 300; }
+.work-detail-navigation-list {
+  width: min(35rem, calc(100vw - 3rem));
+  max-height: min(68vh, 48rem);
+  gap: .45rem;
+  margin-bottom: .65rem;
+  padding: .55rem;
+  border: 0;
+  border-radius: .95rem;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.work-detail-navigation-item {
+  display: grid;
+  min-height: 6.4rem;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  gap: .8rem;
+  padding: .8rem;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 1rem;
+  background: rgba(245,245,243,.82);
+  box-shadow: 0 9px 25px rgba(0,0,0,.13);
+  backdrop-filter: blur(12px);
+  color: #111;
+}
+.work-detail-navigation-item:hover, .work-detail-navigation-item.is-current { border-color: rgba(255,255,255,.8); background: rgba(250,250,248,.92); }
+.work-detail-navigation-thumb { width: 3.5rem; height: 3.5rem; border-radius: .55rem; color: #fff; }
+.work-detail-navigation-copy { align-content: center; gap: .3rem; font-size: .9rem; }
+.work-detail-navigation-copy small { color: #5b5b5b; font-size: .78rem; }
+.work-detail-navigation-view {
+  align-self: center;
+  min-width: 4rem;
+  min-height: 2.5rem;
+  padding: .35rem .65rem;
+  border: 0;
+  border-radius: .4rem;
+  background: rgba(0,0,0,.1);
+  color: #111;
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+.work-detail-navigation-view:hover { background: #111; color: white; }
 
 @keyframes fadeUpDown {
   0%, 100% { opacity: 0.4; transform: translateX(-50%) translateY(0); }
