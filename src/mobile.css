@@ -205,6 +205,15 @@
   flex-wrap: wrap;
 }
 .contact-channel { text-align: center; cursor: default; }
+.contact-matrix-hint {
+  margin: -.2rem 0 0;
+  color: rgba(255,255,255,.48);
+  font-size: .58rem;
+  letter-spacing: .12em;
+  line-height: 1.6;
+  text-align: center;
+}
+.contact-matrix-hint-mobile { display: none; }
 .contact-info { padding: 0 8vw clamp(2.5rem, 6vw, 5rem); }
 .contact-availability-label { margin-bottom: 1.5rem; color: #999; }
 .contact-availability {
@@ -497,6 +506,14 @@
   .contact-info { padding: 1rem max(var(--mobile-gutter), calc((100% - 38rem) / 2)) 2.5rem; }
   .contact-section { margin-bottom: 2.5rem !important; padding-top: 1.7rem !important; }
   .contact-matrix { height: clamp(6.5rem, 27vw, 10rem); margin-bottom: .45rem; }
+  .contact-matrix-hint {
+    margin: 0 0 .35rem;
+    font-size: .55rem;
+    letter-spacing: .08em;
+    text-align: left;
+  }
+  .contact-matrix-hint-desktop { display: none; }
+  .contact-matrix-hint-mobile { display: inline; }
   .contact-matrix-trigger {
     justify-self: start; min-height: 44px; min-width: 60px;
     padding: .35rem .45rem; border: 1px solid #333; border-radius: 4px;

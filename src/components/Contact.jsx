@@ -39,6 +39,10 @@ function DotMatrix({ labels, mobile }) {
     let pointer = null
     let frame = 0
     let visible = false
+    let hasPreviewed = false
+    let hasUserInteracted = false
+    let previewStartTimeout = 0
+    let previewEndTimeout = 0
 
     const schedule = () => {
       if (visible && !frame) frame = requestAnimationFrame(draw)
@@ -180,11 +184,30 @@ function DotMatrix({ labels, mobile }) {
     const sizeObserver = new ResizeObserver(resize)
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
-      if (visible) schedule()
+      if (visible) {
+        schedule()
+        if (!hasPreviewed && !hasUserInteracted) {
+          previewStartTimeout = window.setTimeout(() => {
+            previewStartTimeout = 0
+            if (!visible || hasUserInteracted) return
+            hasPreviewed = true
+            applyLabel('EMAIL')
+            previewEndTimeout = window.setTimeout(() => {
+              previewEndTimeout = 0
+              if (!hasUserInteracted) applyLabel(null)
+            }, 1600)
+          }, 450)
+        }
+      }
       else {
         cancelAnimationFrame(frame)
         frame = 0
         pointer = null
+        window.clearTimeout(previewStartTimeout)
+        window.clearTimeout(previewEndTimeout)
+        previewStartTimeout = 0
+        previewEndTimeout = 0
+        if (!hasUserInteracted && activeLabel.current === 'EMAIL') applyLabel(null)
       }
     })
     resize()
@@ -192,10 +215,19 @@ function DotMatrix({ labels, mobile }) {
     visibilityObserver.observe(canvas)
     canvas.addEventListener('mousemove', onMove)
     canvas.addEventListener('mouseleave', onLeave)
-    setLabel.current = applyLabel
+    setLabel.current = (text) => {
+      hasUserInteracted = true
+      window.clearTimeout(previewStartTimeout)
+      window.clearTimeout(previewEndTimeout)
+      previewStartTimeout = 0
+      previewEndTimeout = 0
+      applyLabel(text)
+    }
 
     return () => {
       cancelAnimationFrame(frame)
+      window.clearTimeout(previewStartTimeout)
+      window.clearTimeout(previewEndTimeout)
       sizeObserver.disconnect()
       visibilityObserver.disconnect()
       canvas.removeEventListener('mousemove', onMove)
@@ -207,6 +239,10 @@ function DotMatrix({ labels, mobile }) {
   return (
     <div style={{ width: '100%' }}>
       <canvas ref={canvasRef} className="contact-matrix" aria-hidden="true" />
+      <p className="contact-matrix-hint" aria-live="polite">
+        <span className="contact-matrix-hint-desktop">悬停下方联系方式，看看粒子如何聚成文字</span>
+        <span className="contact-matrix-hint-mobile">轻点下方联系方式，看看粒子如何聚成文字</span>
+      </p>
       <div className="contact-channels">
         {labels.map(({ label, value, href }) => (
           <div key={label}
@@ -216,7 +252,9 @@ function DotMatrix({ labels, mobile }) {
           >
             {mobile ? (
               <button type="button" className="meta contact-matrix-trigger"
-                onClick={() => setLabel.current?.(label.toUpperCase())}>{label}</button>
+                onClick={() => setLabel.current?.(
+                  activeLabel.current === label.toUpperCase() ? null : label.toUpperCase(),
+                )}>{label}</button>
             ) : <p className="meta" style={{ marginBottom: '0.6rem', color: 'rgba(255,255,255,0.5)' }}>{label}</p>}
             {href
               ? <a href={href} style={{ fontSize: '1rem', color: 'rgba(255,255,255,0.85)', textDecoration: 'none' }}>{value}</a>
