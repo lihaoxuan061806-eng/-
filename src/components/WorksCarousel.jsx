@@ -465,7 +465,7 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
       }} />
 
       {phase >= 2 && (
-        <div key={work.id} className="works-caption works-orbit-caption" aria-live={mobile ? 'polite' : undefined} style={{ position: 'absolute', bottom: '3rem', left: '8vw', pointerEvents: 'none', zIndex: 3 }}>
+        <div className="works-caption" hidden={Boolean(selected)} aria-live={mobile ? 'polite' : undefined} style={{ position: 'absolute', bottom: '3rem', left: '8vw', pointerEvents: 'none', zIndex: 3 }}>
           <p className="meta" style={{ marginBottom: '0.5rem' }}>{work.cat} {work.year}</p>
           <h2 style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.5rem,3vw,3rem)', fontWeight: 900 }}>{work.title}</h2>
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem', flexWrap: 'wrap' }}>
