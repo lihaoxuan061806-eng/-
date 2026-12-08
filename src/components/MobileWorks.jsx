@@ -70,7 +70,7 @@ export default function MobileWorks() {
   return (
     <>
       <WorkIndex onOpen={setSelected} />
-      {selected && <WorkDetail work={selected} mobile onClose={() => setSelected(null)} />}
+      {selected && <WorkDetail key={selected.id} work={selected} mobile onSelect={setSelected} onClose={() => setSelected(null)} />}
     </>
   )
 }

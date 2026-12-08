@@ -1,13 +1,15 @@
-﻿import { useEffect, useRef } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
+import { works } from './workData'
 
-export default function WorkDetail({ work, onClose, mobile = false }) {
+export default function WorkDetail({ work, onClose, onSelect, mobile = false }) {
   const overlayRef = useRef()
   const headerRef = useRef()
   const imgRef = useRef()
   const tagsRef = useRef()
   const closeRef = useRef()
+  const [navigationOpen, setNavigationOpen] = useState(false)
   const detailImage = work.detailImg || work.img
   const images = work.detailImages ?? (detailImage ? [{ src: detailImage }] : [])
 
@@ -71,7 +73,7 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
         >← Back</button>
       </div>
 
-      <div className="work-detail-content" style={{ padding: '6vh 8vw 10vh', maxWidth: '1100px', margin: '0 auto' }}>
+      <div className="work-detail-content" style={{ padding: '3vh 4vw 10vh', maxWidth: '1600px', margin: '0 auto' }}>
         <div ref={imgRef} style={{ overflow: 'hidden', borderRadius: '8px' }}>
           {images.length
             ? images.map(({ src, width, height }, index) => (
@@ -88,6 +90,37 @@ export default function WorkDetail({ work, onClose, mobile = false }) {
               }}>{String(work.id).padStart(2, '0')}</div>
           }
         </div>
+
+      <nav className={`work-detail-navigation${navigationOpen ? ' is-open' : ''}`} aria-label="切换作品">
+        <button className="work-detail-navigation-toggle" type="button"
+          aria-expanded={navigationOpen} onClick={() => setNavigationOpen(open => !open)}>
+          <span className="work-detail-navigation-mark" aria-hidden="true">W.</span>
+          <span>{navigationOpen ? '收起作品' : '切换作品'}</span>
+          <span className="work-detail-navigation-arrow" aria-hidden="true">{navigationOpen ? '−' : '＋'}</span>
+        </button>
+        {navigationOpen && (
+          <div className="work-detail-navigation-list">
+            {works.map((item, index) => (
+              <button key={item.id} type="button"
+                className={`work-detail-navigation-item${item.id === work.id ? ' is-current' : ''}`}
+                aria-current={item.id === work.id ? 'page' : undefined}
+                onClick={() => {
+                  if (item.id !== work.id) onSelect?.(item)
+                  setNavigationOpen(false)
+                }}>
+                <span className="work-detail-navigation-thumb" style={{ background: item.bg }}>
+                  {item.img ? <img src={item.img} alt="" loading="lazy" /> : String(index + 1).padStart(2, '0')}
+                </span>
+                <span className="work-detail-navigation-copy">
+                  <span>{item.title}</span>
+                  <small>{item.cat}{item.year ? ` · ${item.year}` : ''}</small>
+                </span>
+                {item.id === work.id && <span className="work-detail-navigation-current" aria-label="当前作品">●</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </nav>
 
         <div ref={tagsRef} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '2rem' }}>
           {work.tags.map(t => (

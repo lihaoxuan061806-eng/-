@@ -453,6 +453,16 @@
   .work-detail--mobile .work-detail-content { padding: 1rem 0 calc(2rem + env(safe-area-inset-bottom)) !important; }
   .work-detail--mobile .work-detail-content > div:first-child { border-radius: 0 !important; }
   .work-detail--mobile .work-detail-content > div:last-child { padding-inline: var(--mobile-gutter); }
+  .work-detail-navigation {
+    right: var(--mobile-gutter);
+    bottom: calc(.75rem + env(safe-area-inset-bottom));
+    left: var(--mobile-gutter);
+    width: auto;
+  }
+  .work-detail-navigation-toggle { min-height: 3.1rem; padding: .4rem .55rem; }
+  .work-detail-navigation-mark { width: 2.2rem; height: 2.2rem; }
+  .work-detail-navigation-list { max-height: min(48svh, 24rem); gap: .25rem; margin-bottom: .4rem; padding: .35rem; }
+  .work-detail-navigation-item { min-height: 3.25rem; }
 
   .about-content, .contact-content { width: 100%; min-height: 0; }
   .about-intro {

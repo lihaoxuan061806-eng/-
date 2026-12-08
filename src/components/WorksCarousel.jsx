@@ -493,7 +493,7 @@ export default function WorksCarousel({ onPhaseChange, mobile }) {
         </div>
       )}
 
-      {selected && <WorkDetail work={selected} mobile={mobile} onClose={() => setSelected(null)} />}
+      {selected && <WorkDetail key={selected.id} work={selected} mobile={mobile} onSelect={setSelected} onClose={() => setSelected(null)} />}
     </div>
   )
 }
