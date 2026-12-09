@@ -4,6 +4,12 @@ const projectImages = (folder, width) => Array.from({ length: 4 }, (_, index) =>
   height: 8192,
 }))
 
+const bEndDetailImages = Array.from({ length: 4 }, (_, index) => ({
+  src: '/b-end-detail-' + (index + 1) + '.jpg',
+  width: 2174,
+  height: 8192,
+}))
+
 export const works = [
   { id: 1, title: '“GlobeTrekker”旅行APP设计', cat: 'APP DESIGN', year: '2026', bg: '#1a0505',
     img: '/app-design-thumb.webp', mockup: '/app-design-popup.png',
@@ -14,7 +20,7 @@ export const works = [
   { id: 5, title: '“光溯·莲韵”车载HMI设计', cat: 'HMI DESIGN', year: '2026', bg: '#080b10',
     img: '/projects/lotus-hmi/cover.webp', mockup: '/projects/lotus-hmi/preview.webp', mockupWidth: '70%',
     detailImages: projectImages('lotus-hmi', 2068), tags: ['车载 HMI', '智能语音', '座舱中控'] },
-  { id: 6, title: '“知聘”B端设计', cat: 'B-END DESIGN', year: '2026', bg: '#081014', img: '/b-end-design-thumb.jpg', mockup: '/b-end-popup.png', detailImg: '/b-end-design.jpg', tags: ['B端产品', '企业服务', '界面设计'] },
+  { id: 6, title: '“知聘”B端设计', cat: 'B-END DESIGN', year: '2026', bg: '#081014', img: '/b-end-design-thumb.jpg', mockup: '/b-end-popup.png', detailImages: bEndDetailImages, tags: ['B端产品', '企业服务', '界面设计'] },
   { id: 7, title: '“共读”读书APP设计', cat: 'APP DESIGN', bg: '#d8ad3c',
     img: '/projects/co-reading/cover.webp', mockup: '/projects/co-reading/preview.webp', mockupWidth: '70%',
     detailImages: projectImages('co-reading', 1427), tags: ['阅读应用', '移动端体验', '设计系统'] },
